@@ -30,11 +30,24 @@ def backup(path, root):
         shutil.copy2(path, target)
 
 
+def ensure_directory(path, root):
+    """Keep usable directory links; back up files or broken links blocking a directory."""
+    if path.is_dir():
+        return
+    ensure_directory(path.parent, root)
+    if path.exists() or path.is_symlink():
+        backup(path, root)
+        path.unlink()  # Unlink the entry, never a symlink's target.
+        saved = root / path.relative_to(path.anchor)
+        print(f'Erstatter {path} med en mappe. Sikkerhetskopi: {saved}')
+    path.mkdir()
+
+
 def replace(source, target, root):
     if source.is_file() and target.is_file() and not target.is_symlink() and source.read_bytes() == target.read_bytes():
         return
+    ensure_directory(target.parent, root)
     backup(target, root)
-    target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_symlink() or target.is_file():
         target.unlink()
     elif target.is_dir():
@@ -49,8 +62,8 @@ def css_import(source, target, root):
     desired = '/* Managed by WhiteSur Rice */\n' + f'@import url("{source.as_uri()}");\n'
     if target.is_file() and not target.is_symlink() and target.read_text() == desired:
         return
+    ensure_directory(target.parent, root)
     backup(target, root)
-    target.parent.mkdir(parents=True, exist_ok=True)
     pending = target.with_name('.rice-' + target.name)
     pending.unlink(missing_ok=True)
     pending.write_text(desired)
@@ -81,8 +94,8 @@ def install(build, root):
         replace(build / 'themes' / name, DATA / 'themes' / name, root)
     replace(build / 'backgrounds/whitesur-rice', DATA / 'backgrounds/whitesur-rice', root)
     destination = DATA / 'gnome-background-properties/whitesur-rice.xml'
+    ensure_directory(destination.parent, root)
     backup(destination, root)
-    destination.parent.mkdir(parents=True, exist_ok=True)
     catalog.write(destination, encoding='utf-8', xml_declaration=True)
     dark = DATA / 'themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css'
     # Import by absolute URI so GTK resolves each theme's images from its own directory.

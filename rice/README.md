@@ -25,6 +25,8 @@ WhiteSur Nord og Mojave Nord vises som to valg i GNOME. Velg motiv én gang: hve
 
 Erstattede filer og GNOME-innstillinger ligger i `~/.local/state/whitesur-rice/backups/<tidspunkt>-<prosess>/` (eller `XDG_STATE_HOME`). Absolutte filstier bevares under backupmappen. Før manuell tilbakeføring, stopp temabytte med `systemctl --user disable --now whitesur-rice-theme.service`. Last tilbake `gnome/interface.dconf` til `/org/gnome/desktop/interface/` og `gnome/background.dconf` til `/org/gnome/desktop/background/` med `dconf load`, og kopier tilbake ønskede filer.
 
+Hvis en nødvendig installasjonsmappe, for eksempel `gnome-background-properties`, finnes som en vanlig fil eller en ødelagt symlenke, sikkerhetskopieres den før en mappe opprettes. Fungerende symlenker til mapper beholdes. Filer som symlenker peker på, endres ikke når selve lenken erstattes.
+
 ## Bygg en forhåndsvisning
 
 Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `sassc`, `glib-compile-resources` og `xmllint`. De fire Nord-bildene følger med i `rice/wallpapers`; en annen bildemappe kan angis som argument.

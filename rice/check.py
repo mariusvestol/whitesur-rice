@@ -53,8 +53,16 @@ def worker():
             return subprocess.CompletedProcess(command, 0)
         return real_run(command, **kwargs)
     backup = Path.home() / 'backup'
+    # A previous setup may have installed the catalogue directory as a file or
+    # a dangling link. Exercise the real deployment for every reported shape.
+    catalog_dir = installer.DATA / 'gnome-background-properties'
+    catalog_dir.parent.mkdir(parents=True, exist_ok=True)
+    catalog_dir.write_text('old background catalogue\n')
     with mock.patch.object(installer.subprocess, 'run', side_effect=run):
         installer.install(build, backup)
+    assert catalog_dir.is_dir()
+    saved_catalog = backup / catalog_dir.relative_to(catalog_dir.anchor)
+    assert saved_catalog.read_text() == 'old background catalogue\n'
     assert (backup / gtk.relative_to(gtk.anchor)).read_text() == '/* user override */\n'
     assert get_value(interface, 'icon-theme') == 'Keep-my-icons'
     assert get_value(interface, 'color-scheme') == 'prefer-dark'
@@ -64,6 +72,42 @@ def worker():
     for node in ET.parse(installer.DATA / 'gnome-background-properties/whitesur-rice.xml').iter():
         if node.tag in ('filename', 'filename-dark'):
             assert Path(node.text).is_file()
+    # Keep the generated XML to check preservation of an existing directory link.
+    directory_target = installer.DATA / 'catalogues elsewhere'
+    catalog_dir.rename(directory_target)
+    for name, target in [('broken-link', installer.DATA / 'missing-catalogue'),
+                         ('file-link', saved_catalog), ('directory-link', directory_target)]:
+        catalog_dir.symlink_to(target)
+        scenario_backup = Path.home() / name
+        with mock.patch.object(installer.subprocess, 'run', side_effect=run):
+            installer.install(build, scenario_backup)
+        assert (catalog_dir / 'whitesur-rice.xml').is_file()
+        saved = scenario_backup / catalog_dir.relative_to(catalog_dir.anchor)
+        if name == 'directory-link':
+            assert catalog_dir.is_symlink() and catalog_dir.readlink() == target
+            assert not saved.is_symlink()
+            catalog_dir.unlink()
+        else:
+            assert not catalog_dir.is_symlink()
+            assert saved.is_symlink() and saved.readlink() == target
+            if name == 'broken-link':
+                assert not target.exists()
+            else:
+                assert target.read_text() == 'old background catalogue\n'
+            # Move aside only this test's generated catalogue to set up the next case.
+            catalog_dir.rename(installer.DATA / f'generated-{name}')
+    directory_target.rename(catalog_dir)
+    (catalog_dir / 'personal.xml').write_text('keep my background choice')
+    with mock.patch.object(installer.subprocess, 'run', side_effect=run):
+        installer.install(build, Path.home() / 'rerun')
+    assert (catalog_dir / 'personal.xml').read_text() == 'keep my background choice'
+    # The same repair applies when an ancestor of another install destination is blocked.
+    blocked = installer.CONFIG / 'nested'
+    blocked.write_text('old path')
+    installer.replace(Path(__file__).parent / 'whitesur-rice-theme.service',
+                      blocked / 'systemd/user/test.service', Path.home() / 'nested-backup')
+    assert (blocked / 'systemd/user/test.service').is_file()
+    assert (Path.home() / 'nested-backup' / blocked.relative_to(blocked.anchor)).read_text() == 'old path'
     for mode, variant in [('default', 'Light'), ('prefer-dark', 'Dark')]:
         set_value(interface, 'color-scheme', mode)
         sync.sync()
@@ -83,7 +127,7 @@ def worker():
         raise AssertionError('Incomplete build accepted')
     assert not (Path.home() / 'invalid-backup').exists()
     assert gtk.stat().st_mtime_ns == before
-    print('Rice deployment, backups, wallpaper pairs and light/dark switching: OK')
+    print('Rice deployment, conflicting paths, backups, wallpaper pairs and light/dark switching: OK')
 
 
 if __name__ == '__main__':
