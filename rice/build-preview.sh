@@ -14,7 +14,7 @@ for dependency in bwrap sassc glib-compile-resources xmllint; do
 done
 
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-wallpaper_source="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/backgrounds/Wallpaper-nord}"
+wallpaper_source="${1:-$repo_dir/rice/wallpapers}"
 wallpapers=(WhiteSur-nord-light.png WhiteSur-nord-dark.png Mojave-nord-light.png Mojave-nord-dark.png)
 for wallpaper in "${wallpapers[@]}"; do
   if [[ ! -f "$wallpaper_source/$wallpaper" || ! -r "$wallpaper_source/$wallpaper" ]]; then

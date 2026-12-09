@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Build and activate WhiteSur Rice for the current user, with backups."""
+import argparse
+import ast
+from datetime import datetime
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+
+REPO = Path(__file__).resolve().parents[1]
+DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+
+
+def backup(path, root):
+    if not path.exists() and not path.is_symlink():
+        return
+    target = root / path.relative_to(path.anchor)
+    if target.exists() or target.is_symlink():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink():
+        target.symlink_to(path.readlink())
+    elif path.is_dir():
+        shutil.copytree(path, target, symlinks=True)
+    else:
+        shutil.copy2(path, target)
+
+
+def replace(source, target, root):
+    if source.is_file() and target.is_file() and not target.is_symlink() and source.read_bytes() == target.read_bytes():
+        return
+    backup(target, root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_symlink() or target.is_file():
+        target.unlink()
+    elif target.is_dir():
+        shutil.rmtree(target)
+    if source.is_dir():
+        shutil.copytree(source, target, symlinks=True)
+    else:
+        shutil.copy2(source, target)
+
+
+def css_import(source, target, root):
+    desired = '/* Managed by WhiteSur Rice */\n' + f'@import url("{source.as_uri()}");\n'
+    if target.is_file() and not target.is_symlink() and target.read_text() == desired:
+        return
+    backup(target, root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pending = target.with_name('.rice-' + target.name)
+    pending.unlink(missing_ok=True)
+    pending.write_text(desired)
+    pending.replace(target)
+
+
+def install(build, root):
+    # Validate the complete build before replacing anything on the desktop.
+    for variant in ('Light', 'Dark'):
+        for version in ('3.0', '4.0'):
+            css = build / 'themes' / f'WhiteSur-Rice-{variant}' / f'gtk-{version}/gtk.css'
+            if not css.is_file() or not css.stat().st_size:
+                raise RuntimeError(f'Ufullstendig bygg: {css}')
+    catalog = ET.parse(build / 'gnome-background-properties/whitesur-rice.xml')
+    for wallpaper in catalog.getroot():
+        for key in ('filename', 'filename-dark'):
+            item = wallpaper.find(key)
+            source = (build / 'gnome-background-properties' / item.text).resolve()
+            if not source.is_file():
+                raise RuntimeError(f'Mangler bakgrunn: {source}')
+            item.text = str(DATA / 'backgrounds/whitesur-rice' / source.name)
+    for branch in ('/org/gnome/desktop/interface/', '/org/gnome/desktop/background/'):
+        destination = root / 'gnome' / (branch.rstrip('/').split('/')[-1] + '.dconf')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(subprocess.check_output(['dconf', 'dump', branch]))
+    for variant in ('Light', 'Dark'):
+        name = f'WhiteSur-Rice-{variant}'
+        replace(build / 'themes' / name, DATA / 'themes' / name, root)
+    replace(build / 'backgrounds/whitesur-rice', DATA / 'backgrounds/whitesur-rice', root)
+    destination = DATA / 'gnome-background-properties/whitesur-rice.xml'
+    backup(destination, root)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    catalog.write(destination, encoding='utf-8', xml_declaration=True)
+    dark = DATA / 'themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css'
+    # Import by absolute URI so GTK resolves each theme's images from its own directory.
+    # The import switches with the appearance; GTK 4 apps may need reopening.
+    interface = 'org.gnome.desktop.interface'
+    mode = ast.literal_eval(subprocess.check_output(['gsettings', 'get', interface, 'color-scheme'], text=True).strip())
+    variant = 'Dark' if mode == 'prefer-dark' else 'Light'
+    active = DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css'
+    css_import(active, CONFIG / 'gtk-4.0/gtk.css', root)
+    css_import(dark, CONFIG / 'gtk-4.0/gtk-dark.css', root)
+    replace(REPO / 'rice/theme-sync.py', Path.home() / '.local/bin/whitesur-rice-theme.py', root)
+    replace(REPO / 'rice/whitesur-rice-theme.service', CONFIG / 'systemd/user/whitesur-rice-theme.service', root)
+    subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
+    # Migrate the old Nord paths without changing the selected motif or replacing a custom background.
+    background = 'org.gnome.desktop.background'
+    previous = ast.literal_eval(subprocess.check_output(['gsettings', 'get', background, 'picture-uri'], text=True).strip())
+    motif = next((name for name in ('WhiteSur', 'Mojave') if f'{name}-nord-' in previous), None)
+    if motif is None and ('/usr/share/backgrounds/' in previous or not previous):
+        motif = 'WhiteSur'
+    if motif:
+        for key, mode in [('picture-uri', 'light'), ('picture-uri-dark', 'dark')]:
+            uri = (DATA / f'backgrounds/whitesur-rice/{motif}-nord-{mode}.png').as_uri()
+            subprocess.run(['gsettings', 'set', background, key, uri], check=True)
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+    subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
+    subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build', type=Path, help='Installer et allerede kontrollert share-bygg')
+    parser.add_argument('--force', action='store_true', help='Bygg og installer på nytt selv om revisjonen er uendret')
+    args = parser.parse_args()
+    if not os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        parser.error('Kjør fra GNOME-sesjonen din.')
+    subprocess.run(['systemctl', '--user', 'show-environment'], stdout=subprocess.DEVNULL, check=True)
+    revision = subprocess.check_output(['git', '-C', str(REPO), 'rev-parse', 'HEAD'], text=True)
+    clean = not subprocess.check_output(['git', '-C', str(REPO), 'status', '--porcelain'], text=True).strip()
+    marker = STATE / 'whitesur-rice/revision'
+    required = [DATA / f'themes/WhiteSur-Rice-{v}/gtk-{g}/gtk.css'
+                for v in ('Light', 'Dark') for g in ('3.0', '4.0')]
+    required += [DATA / f'backgrounds/whitesur-rice/{name}-nord-{mode}.png'
+                 for name in ('WhiteSur', 'Mojave') for mode in ('light', 'dark')]
+    required += [CONFIG / 'gtk-4.0/gtk.css', CONFIG / 'gtk-4.0/gtk-dark.css',
+                 CONFIG / 'systemd/user/whitesur-rice-theme.service',
+                 Path.home() / '.local/bin/whitesur-rice-theme.py',
+                 DATA / 'gnome-background-properties/whitesur-rice.xml']
+    if not args.force and not args.build and clean and marker.is_file() and marker.read_text() == revision \
+            and all(path.is_file() for path in required):
+        subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
+        subprocess.run(['systemctl', '--user', 'enable', '--now', 'whitesur-rice-theme.service'], check=True)
+        print('Siste WhiteSur Rice-revisjon er allerede installert.')
+        return
+    build = args.build
+    if build is None:
+        # One builder per checkout; identify the new output without parsing translated logs.
+        previous = set((REPO / '.build').glob('preview.*'))
+        subprocess.run(['bash', str(REPO / 'rice/build-preview.sh')], check=True)
+        created = set((REPO / '.build').glob('preview.*')) - previous
+        if len(created) != 1:
+            raise RuntimeError('Forventet nøyaktig ett nytt forhåndsbygg.')
+        build = created.pop() / 'share'
+    root = STATE / 'whitesur-rice/backups' / (datetime.now().strftime('%Y%m%d-%H%M%S') + f'-{os.getpid()}')
+    install(build.resolve(), root)
+    # Never treat an uncommitted development build as the published revision.
+    marker.write_text(revision if clean else revision.strip() + '-dirty\n')
+    print(f'WhiteSur Rice er aktivert. Sikkerhetskopi: {root}')
+
+
+if __name__ == '__main__':
+    main()

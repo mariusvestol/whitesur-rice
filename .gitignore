@@ -11,3 +11,4 @@ src/other/dash-to-dock/stylesheet.css
 src/other/dash-to-dock/stylesheet-dark.css
 other/gdm/gnome-shell-theme.gresource
 /.build/
+__pycache__/

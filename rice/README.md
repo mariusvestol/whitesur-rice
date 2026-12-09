@@ -1,9 +1,34 @@
 # WhiteSur Rice
 
-Dette er en testbygging av WhiteSur for Ubuntu 24.04 og GNOME 46. Den bygger `WhiteSur-Rice-Light` og `WhiteSur-Rice-Dark` for GTK 3 og GTK 4. Bakgrunnene pakkes ved siden av temaene. Hvert motiv får én oppføring i GNOME med en lys og en mørk bildefil.
+Dette er Ubuntu Rice-oppsettet for Ubuntu 24.04 og GNOME 46. Grenen `ubuntu-rice` eier GTK 3-/GTK 4-temaene, installasjonen, automatisk lys/mørk-bytte og bakgrunnsparene. Ikoner, pekere og dock endres ikke av dette repoets installasjon.
+
+## Installer eller oppdater
+
+Kjør i GNOME-sesjonen som vanlig bruker:
+
+```bash
+git pull --ff-only origin ubuntu-rice
+bash rice/install.sh
+```
+
+Manglende byggeverktøy installeres med apt/sudo. Resten installeres i brukerens mapper. Skriptet bygger først i isolasjon og kontrollerer begge temaene før det erstatter filer. Uendret Git-revisjon og eksisterende installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
+
+[Dotfiles](https://github.com/mariusvestol/dotfiles) henter denne grenen og kaller `rice/install.sh` når `./update.sh` eller `./update.sh --only rice` kjøres. Endringer i utseendet skal pushes hit; det trengs ingen tilsvarende endring i dotfiles. Ingen tidsstyrt bakgrunnsoppdatering er aktivert.
+
+## Lys og mørk modus
+
+`whitesur-rice-theme.service` følger GNOMEs utseendevalg og velger `WhiteSur-Rice-Light` eller `WhiteSur-Rice-Dark`. GTK 4-overstyringen importerer CSS via absolutt fil-URI, slik at temabildene finnes også når hjemmemappen inneholder mellomrom. Noen åpne GTK 4-/libadwaita-apper må startes på nytt for å lese ny CSS. Flatpak-apper med egen sandkasse er ikke konfigurert av denne installasjonen.
+
+WhiteSur Nord og Mojave Nord vises som to valg i GNOME. Velg motiv én gang: hver oppføring peker på både lys og mørk bildefil. Installasjonen beholder valgt Nord-motiv og lar andre egendefinerte bakgrunner stå.
+
+## Sikkerhetskopi
+
+Erstattede filer og GNOME-innstillinger ligger i `~/.local/state/whitesur-rice/backups/<tidspunkt>-<prosess>/` (eller `XDG_STATE_HOME`). Absolutte filstier bevares under backupmappen. Før manuell tilbakeføring, stopp temabytte med `systemctl --user disable --now whitesur-rice-theme.service`. Last tilbake `gnome/interface.dconf` til `/org/gnome/desktop/interface/` og `gnome/background.dconf` til `/org/gnome/desktop/background/` med `dconf load`, og kopier tilbake ønskede filer.
 
 ## Bygg en forhåndsvisning
 
-Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `bwrap`, `sassc`, `glib-compile-resources` og `xmllint`. Skriptet kopierer de fire Nord-bildene fra den lokale samlingen. Angi mappen med bildene som argument hvis de ligger et annet sted.
+Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `bwrap`, `sassc`, `glib-compile-resources` og `xmllint`. De fire Nord-bildene følger med i `rice/wallpapers`; en annen bildemappe kan angis som argument.
 
 Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing. Skriptet bygger kun til prosjektmappa. Utseendeinnstillinger, aktive temaer, ikoner og pekere styres fortsatt av den vanlige GNOME-økta.
+
+`python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.

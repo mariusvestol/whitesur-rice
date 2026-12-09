@@ -1,0 +1,10 @@
+[Unit]
+Description=Follow GNOME light/dark appearance with WhiteSur Rice
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/whitesur-rice-theme.py --watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
