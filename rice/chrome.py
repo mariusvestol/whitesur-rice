@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use GNOME's GTK theme when starting the regular Google Chrome profiles."""
+"""Start Chrome and Slack with GNOME's themed window decorations."""
 from datetime import datetime
 import fcntl
 import json
@@ -107,36 +107,62 @@ def configure(root=None, backup_root=None):
                 print(f'Sikkerhetskopi: {backup_root}')
 
 
-def desktop_entry(source, helper):
+def desktop_entry(source, helper, mode='--launch'):
     # Desktop Exec quoting has two layers: string escaping, then argv parsing.
     # Preserve all original arguments, URL placeholders and desktop actions.
     quoted = str(helper).replace('%', '%%')
     for character in ('\\', '"', '`', '$'):
         quoted = quoted.replace(character, '\\' + character)
     quoted = '"' + quoted.replace('\\', '\\\\') + '"'
-    return ''.join(f'Exec=/usr/bin/python3 {quoted} --launch {line[5:]}'
+    return ''.join(f'Exec=/usr/bin/python3 {quoted} {mode} {line[5:]}'
                    if line.startswith('Exec=') else line
                    for line in source.splitlines(keepends=True))
 
 
+def frame_arguments(arguments):
+    # Native Wayland Chromium/Electron frames do not use Mutter's themed X11
+    # title bars. Xwayland gives these apps the same frame as the reference PC,
+    # without changing the desktop session or the theme of other applications.
+    desktops = os.environ.get('XDG_CURRENT_DESKTOP', '').lower().split(':')
+    if 'gnome' not in desktops or not os.environ.get('DISPLAY'):
+        return arguments
+    result = [arguments[0], '--ozone-platform=x11']
+    skip = False
+    for index, argument in enumerate(arguments[1:], 1):
+        if skip:
+            skip = False
+            continue
+        if argument == '--':
+            result.extend(arguments[index:])
+            break
+        if argument in ('--ozone-platform', '--ozone-platform-hint'):
+            skip = True
+        elif not argument.startswith(('--ozone-platform=', '--ozone-platform-hint=')):
+            result.append(argument)
+    return result
+
+
 def main():
     arguments = sys.argv[1:]
-    launch = bool(arguments and arguments[0] == '--launch')
+    mode = arguments[0] if arguments else None
+    launch = mode in ('--launch', '--launch-app')
     if launch:
         arguments = arguments[1:]
         if not arguments:
-            raise SystemExit('Mangler Chrome-programmet.')
+            raise SystemExit('Mangler programmet som skal startes.')
     elif arguments:
-        raise SystemExit('Bruk: whitesur-rice-chrome.py [--launch PROGRAM [ARGUMENT ...]]')
+        raise SystemExit('Bruk: whitesur-rice-chrome.py [--launch|--launch-app PROGRAM [ARGUMENT ...]]')
     # A caller's isolated browser/automation profile is outside this setup.
     custom_profile = launch and any(arg == '--user-data-dir' or arg.startswith('--user-data-dir=')
                                     for arg in arguments[1:])
     try:
-        if not custom_profile:
+        if mode != '--launch-app' and not custom_profile:
             configure()
     except OSError as error:
         print(f'Chrome-tema kunne ikke oppdateres: {error}', file=sys.stderr)
     if launch:
+        if not custom_profile:
+            arguments = frame_arguments(arguments)
         os.execv(arguments[0], arguments)
 
 

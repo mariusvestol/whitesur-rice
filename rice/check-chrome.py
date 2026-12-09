@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 import chrome
+import install as installer
 
 
 class ChromeTests(unittest.TestCase):
@@ -25,6 +26,7 @@ class ChromeTests(unittest.TestCase):
             'XDG_DATA_HOME': str(self.home / '.local/share'),
             'XDG_STATE_HOME': str(self.home / '.local/state'),
             'CHROME_CONFIG_HOME': '', 'CHROME_USER_DATA_DIR': '',
+            'XDG_CURRENT_DESKTOP': 'ubuntu:GNOME', 'DISPLAY': ':99',
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -141,7 +143,47 @@ class ChromeTests(unittest.TestCase):
                 mock.patch.object(chrome, 'configure', side_effect=lambda: events.append('configure')), \
                 mock.patch.object(chrome.os, 'execv', side_effect=lambda *args: events.append(args)):
             chrome.main()
-        self.assertEqual(events, ['configure', (argv[2], argv[2:])])
+        self.assertEqual(events, ['configure', (argv[2], [argv[2], '--ozone-platform=x11', *argv[3:]])])
+
+    def test_frame_selection_matches_reference_on_both_gnome_sessions(self):
+        for session in ['x11', 'wayland']:
+            with mock.patch.dict(os.environ, {'XDG_SESSION_TYPE': session}):
+                args = ['/usr/bin/slack', '--ozone-platform=wayland', '--ozone-platform-hint', 'auto',
+                        '--ozone-platform', 'wayland', 'slack://open?team=example', '--', '--ozone-platform=keep']
+                self.assertEqual(chrome.frame_arguments(args), [
+                    '/usr/bin/slack', '--ozone-platform=x11', 'slack://open?team=example',
+                    '--', '--ozone-platform=keep'])
+        for environment in [{'DISPLAY': ''}, {'XDG_CURRENT_DESKTOP': 'KDE'}]:
+            with mock.patch.dict(os.environ, environment):
+                self.assertEqual(chrome.frame_arguments(args), args)
+
+    def test_slack_launch_never_reads_chrome_preferences(self):
+        args = ['helper', '--launch-app', '/usr/bin/slack', 'slack://open?team=example']
+        with mock.patch.object(sys, 'argv', args), mock.patch.object(chrome.os, 'execv') as launch, \
+                mock.patch.object(chrome, 'configure') as configure:
+            chrome.main()
+        configure.assert_not_called()
+        launch.assert_called_once_with(args[2], [args[2], '--ozone-platform=x11', args[3]])
+
+    def test_installer_repairs_both_launchers_and_is_idempotent(self):
+        source = self.home / 'system-applications'
+        source.mkdir()
+        for name in ['google-chrome', 'slack']:
+            (source / (name + '.desktop')).write_text(
+                f'[Desktop Entry]\nType=Application\nName={name}\nExec=/usr/bin/{name} %U\n')
+        data = self.home / '.local/share'
+        target = data / 'applications/slack.desktop'
+        target.parent.mkdir(parents=True)
+        target.write_text('old Slack launcher\n')
+        with mock.patch.object(installer, 'DATA', data), mock.patch.object(chrome, 'configure'):
+            installer.install_chrome(self.backup, source)
+            self.assertIn('--launch /usr/bin/google-chrome %U', (target.parent / 'google-chrome.desktop').read_text())
+            self.assertIn('--launch-app /usr/bin/slack %U', target.read_text())
+            self.assertEqual((self.backup / target.relative_to(target.anchor)).read_text(), 'old Slack launcher\n')
+            stamp = target.stat().st_mtime_ns
+            installer.install_chrome(self.home / 'unchanged', source)
+            self.assertEqual(target.stat().st_mtime_ns, stamp)
+            self.assertFalse((self.home / 'unchanged').exists())
 
     def test_desktop_entry_launches_with_special_paths_and_preserves_actions(self):
         helper = self.home / 'helper.py'

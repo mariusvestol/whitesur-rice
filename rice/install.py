@@ -106,26 +106,42 @@ def install_dock(root):
     Gio.Settings.sync()
 
 
-def install_chrome(root):
+def install_window_controls(root):
+    schema = 'org.gnome.desktop.wm.preferences'
+    desired = 'close,minimize,maximize:'
+    current = ast.literal_eval(subprocess.check_output(
+        ['gsettings', 'get', schema, 'button-layout'], text=True).strip())
+    if current != desired:
+        backup_dconf('/org/gnome/desktop/wm/preferences/', root)
+        subprocess.run(['gsettings', 'set', schema, 'button-layout', desired], check=True)
+
+
+def install_chrome(root, applications=Path('/usr/share/applications')):
+    # Keep the existing helper name for older shortcuts; Slack shares the
+    # frame selection, but never reads or changes Chrome or Slack profiles.
     helper = Path.home() / '.local/bin/whitesur-rice-chrome.py'
     replace(REPO / 'rice/chrome.py', helper, root)
-    source = Path('/usr/share/applications/google-chrome.desktop')
-    if not source.is_file():
-        return
-    destination = DATA / 'applications/google-chrome.desktop'
-    desired = chrome.desktop_entry(source.read_text(), helper)
-    if not destination.is_file() or destination.is_symlink() or destination.read_text() != desired:
-        ensure_directory(destination.parent, root)
-        backup(destination, root)
-        pending = destination.with_name('.rice-google-chrome.desktop')
-        pending.unlink(missing_ok=True)
-        pending.write_text(desired)
-        pending.replace(destination)
-        if shutil.which('update-desktop-database'):
-            subprocess.run(['update-desktop-database', str(destination.parent)], check=True)
+    changed = False
+    for name, mode in [('google-chrome.desktop', '--launch'), ('slack.desktop', '--launch-app')]:
+        source = applications / name
+        if not source.is_file():
+            continue
+        destination = DATA / 'applications' / name
+        desired = chrome.desktop_entry(source.read_text(), helper, mode)
+        if not destination.is_file() or destination.is_symlink() or destination.read_text() != desired:
+            ensure_directory(destination.parent, root)
+            backup(destination, root)
+            pending = destination.with_name('.rice-' + name)
+            pending.unlink(missing_ok=True)
+            pending.write_text(desired)
+            pending.replace(destination)
+            changed = True
+    if changed and shutil.which('update-desktop-database'):
+        subprocess.run(['update-desktop-database', str(DATA / 'applications')], check=True)
     # Never modify open browser profiles. The desktop launcher retries before
     # the next full startup, preserving URLs, incognito and the dock identity.
-    chrome.configure()
+    if (applications / 'google-chrome.desktop').is_file():
+        chrome.configure()
 
 
 def install_boot():
@@ -216,6 +232,7 @@ def install(build, root):
     subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
     subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
     install_dock(root)
+    install_window_controls(root)
     install_chrome(root)
 
 
@@ -245,6 +262,7 @@ def main():
         subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
         subprocess.run(['systemctl', '--user', 'enable', '--now', 'whitesur-rice-theme.service'], check=True)
         install_dock(root)
+        install_window_controls(root)
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
         install_boot()

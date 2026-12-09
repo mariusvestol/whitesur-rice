@@ -30,9 +30,11 @@ Nordbuer har samme Myk kile-motiv i 16:9 (7680 × 4320) og 32:9 (15360 × 4320).
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.
 
-## Google Chrome
+## Google Chrome og Slack
 
 Chrome settes automatisk til GTK-tema, systemets lys/mørk-modus og GNOMEs tittellinje med vindusknappene over fanene. Dermed bruker Chrome det aktive WhiteSur Rice-temaet. Dette gjelder den vanlige Google Chrome deb-installasjonen og profilene `Default` og `Profile *`.
+
+Chrome og Slack startes med `--ozone-platform=x11` i GNOME når en X-skjerm er tilgjengelig. På Wayland bruker de Xwayland, slik at tittellinjen får samme WhiteSur-ramme som på X11, uten Chromiums blå reserveramme. Xwayland installeres automatisk hvis det mangler; selve GNOME-sesjonen endres ikke. Vindusknappene settes til lukk, minimer og maksimer på venstre side, også ved en vanlig oppdatering. Tidligere knapperekkefølge sikkerhetskopieres. Slack bruker samme oppstartshjelper uten å lese eller skrive appens profildata. Dette gjelder deb-installasjonene; Flatpak/Snap-startfiler endres ikke.
 
 Hvis Chrome er åpen under oppdateringen, avslutt Chrome helt via menyen **Avslutt**, og åpne den fra docken eller appmenyen. Profilfiler endres bare når Chrome ikke har en profillås. En lokal `google-chrome.desktop` bruker en hjelper før oppstart; samme app-ID, lenkeåpning og inkognito bevares. Nye profiler som opprettes inne i Chrome, konfigureres ved neste fulle oppstart. Egne `--user-data-dir`-profiler holdes utenfor.
 
@@ -42,7 +44,7 @@ Utseendevalgene erstatter Chromes valgte profiltema. Andre profilinnstillinger b
 python3 ~/.local/bin/whitesur-rice-chrome.py --launch /usr/bin/google-chrome-stable
 ```
 
-Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Chrome-installasjon og endrede system-snarveier blir fanget opp av `./update.sh --only rice`. Fjerning av `~/.local/share/applications/google-chrome.desktop` gjenoppretter systemets oppstarter; neste Rice-oppdatering installerer integrasjonen igjen.
+Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Chrome-/Slack-installasjon og endrede system-snarveier blir fanget opp av `./update.sh --only rice`. Etter første oppdatering må også Slack avsluttes helt og åpnes fra appmenyen/docken for å bruke det nye oppsettet. Fjerning av `~/.local/share/applications/google-chrome.desktop` eller `slack.desktop` gjenoppretter den aktuelle systemoppstarteren; neste Rice-oppdatering installerer integrasjonen igjen.
 
 Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/ui/color/system_theme.h), [profilinnstillinger](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/common/pref_names.h) og [systemets fargemodus](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/themes/theme_service_aura_linux.cc). Chrome administrert med en organisasjons temapolicy kan overstyre disse lokale valgene.
 
@@ -100,7 +102,7 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 
 `python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
-`python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
+`python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart, Chrome-/Slack-rammer på X11/Wayland og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
 `python3 rice/check-plymouth.py` tester Revolve som standard, oppdatering av boot-temaer, uendrede installasjoner og tilbakeføring ved feil uten å endre systemets oppstartsfiler.
 `python3 rice/check-gdm.py` bygger og validerer GDM-ressursen og tester temavalg, oppdatering og tilbakeføring i midlertidige mapper. Den bruker ikke sudo og starter ikke GDM på nytt.
 `python3 rice/check-background.py` tester bildeeksport, lys/mørk-valg, manglende filer, filrettigheter og reelle innstillingsendringer mot en bakgrunnstjeneste i en isolert D-Bus-økt. Den endrer ikke dine bakgrunnsinnstillinger.

@@ -47,6 +47,8 @@ def worker():
     set_value(interface, 'icon-theme', 'Keep-my-icons')
     set_value(interface, 'color-scheme', 'prefer-dark')
     set_value(background, 'picture-uri', 'file:///old/Mojave-nord-light.png')
+    wm = 'org.gnome.desktop.wm.preferences'
+    set_value(wm, 'button-layout', ':minimize,maximize,close')
     dock = installer.DOCK_SCHEMA
     dock_keys = subprocess.run(['gsettings', 'list-keys', dock], capture_output=True, text=True)
     has_dock = {'preferred-monitor-by-connector', 'preferred-monitor', 'dash-max-icon-size'}.issubset(
@@ -75,6 +77,10 @@ def worker():
     assert get_value(interface, 'icon-theme') == 'Keep-my-icons'
     assert get_value(interface, 'color-scheme') == 'prefer-dark'
     assert get_value(interface, 'gtk-theme') == 'WhiteSur-Rice-Dark'
+    assert get_value(wm, 'button-layout') == 'close,minimize,maximize:'
+    assert ':minimize,maximize,close' in (backup / 'gnome/preferences.dconf').read_text()
+    installer.install_window_controls(Path.home() / 'window-rerun')
+    assert not (Path.home() / 'window-rerun').exists()
     assert 'Mojave-nord-dark.png' in get_value(background, 'picture-uri-dark')
     assert 'Mojave-nord-light.png' in get_value(background, 'picture-uri')
     if has_dock:
