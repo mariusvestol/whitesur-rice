@@ -6,7 +6,7 @@ if ((EUID == 0)); then
   exit 1
 fi
 missing=()
-for package in bubblewrap sassc libglib2.0-dev-bin libxml2-utils python3 dconf-cli; do
+for package in sassc libglib2.0-dev-bin libxml2-utils python3 dconf-cli; do
   if [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" != installed ]]; then
     missing+=("$package")
   fi

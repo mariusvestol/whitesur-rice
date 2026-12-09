@@ -11,7 +11,7 @@ git pull --ff-only origin ubuntu-rice
 bash rice/install.sh
 ```
 
-Manglende byggeverktøy installeres med apt/sudo. Resten installeres i brukerens mapper. Skriptet bygger først i isolasjon og kontrollerer begge temaene før det erstatter filer. Uendret Git-revisjon og eksisterende installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
+Manglende byggeverktøy installeres med apt/sudo. Resten installeres i brukerens mapper. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge temaene før det erstatter filer. Uendret Git-revisjon og eksisterende installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
 
 [Dotfiles](https://github.com/mariusvestol/dotfiles) henter denne grenen og kaller `rice/install.sh` når `./update.sh` eller `./update.sh --only rice` kjøres. Endringer i utseendet skal pushes hit; det trengs ingen tilsvarende endring i dotfiles. Ingen tidsstyrt bakgrunnsoppdatering er aktivert.
 
@@ -27,8 +27,11 @@ Erstattede filer og GNOME-innstillinger ligger i `~/.local/state/whitesur-rice/b
 
 ## Bygg en forhåndsvisning
 
-Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `bwrap`, `sassc`, `glib-compile-resources` og `xmllint`. De fire Nord-bildene følger med i `rice/wallpapers`; en annen bildemappe kan angis som argument.
+Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `sassc`, `glib-compile-resources` og `xmllint`. De fire Nord-bildene følger med i `rice/wallpapers`; en annen bildemappe kan angis som argument.
+
+Bubblewrap brukes hvis det finnes og kan starte. Hvis systemet avviser for eksempel `loopback: Failed RTM_NEWADDR` eller oppsett av bruker-ID-er, bruker bygget en vanlig brukerprosess med kildekopi, midlertidig hjem, eget arbeidsområde og et rent miljø uten kobling til skrivebordsøkta. Dette er ikke en OS-sandkasse. Det endrer ikke AppArmor eller sysctl og kjører ikke kompileringen med sudo. Bubblewrap er valgfritt. Faktiske kompileringsfeil stopper fortsatt installasjonen.
 
 Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing. Skriptet bygger kun til prosjektmappa. Utseendeinnstillinger, aktive temaer, ikoner og pekere styres fortsatt av den vanlige GNOME-økta.
 
 `python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.
+`python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.

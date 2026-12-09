@@ -80,7 +80,7 @@ FIREFOX_FLATPAK_DIR_HOME="${MY_HOME}/.var/app/org.mozilla.firefox/.mozilla/firef
 FIREFOX_FLATPAK_THEME_DIR="${FIREFOX_FLATPAK_DIR_HOME}/.mozilla/firefox/firefox-themes"
 FIREFOX_SNAP_DIR_HOME="${MY_HOME}/snap/firefox/common/.mozilla/firefox"
 FIREFOX_SNAP_THEME_DIR="${FIREFOX_SNAP_DIR_HOME}/firefox-themes"
-export WHITESUR_TMP_DIR="/tmp/WhiteSur.lock"
+export WHITESUR_TMP_DIR="${WHITESUR_TMP_DIR:-/tmp/WhiteSur.lock}"
 
 # Destination directory
 if [[ -w "/root" ]]; then

@@ -140,7 +140,9 @@ def main():
     if build is None:
         # One builder per checkout; identify the new output without parsing translated logs.
         previous = set((REPO / '.build').glob('preview.*'))
-        subprocess.run(['bash', str(REPO / 'rice/build-preview.sh')], check=True)
+        result = subprocess.run(['bash', str(REPO / 'rice/build-preview.sh')])
+        if result.returncode:
+            parser.exit(1, 'Temabyggingen feilet. Eksisterende tema er beholdt; se feilmeldingen over.\n')
         created = set((REPO / '.build').glob('preview.*')) - previous
         if len(created) != 1:
             raise RuntimeError('Forventet nøyaktig ett nytt forhåndsbygg.')
