@@ -1,0 +1,60 @@
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+screen_x = Window.GetX();
+screen_y = Window.GetY();
+center_x = screen_x + screen_width / 2;
+center_y = screen_y + screen_height / 2;
+display_scale = Math.Max(0.55, screen_width / 960);
+
+prompt_background = Sprite(Image("prompt.png").Scale(screen_width, screen_height));
+prompt_background.SetPosition(screen_x, screen_y, 100);
+prompt_background.SetOpacity(0);
+prompt_label = Sprite();
+prompt_label.SetOpacity(0);
+prompt_entry = Sprite();
+prompt_entry.SetOpacity(0);
+boot_message = Sprite();
+boot_message.SetOpacity(0);
+
+fun place_label(sprite, image, y, z) {
+    sprite.SetImage(image);
+    sprite.SetPosition(center_x - image.GetWidth() / 2, y, z);
+    sprite.SetOpacity(1);
+}
+
+fun show_prompt(question, answer) {
+    local.label = Image.Text(question, 0.94, 0.95, 0.98, 1, "Sans " + Math.Int(16 * display_scale));
+    local.entry = Image.Text(answer, 0.94, 0.95, 0.98, 1, "Sans " + Math.Int(15 * display_scale));
+    prompt_background.SetOpacity(1);
+    place_label(prompt_label, local.label, center_y - local.label.GetHeight() - 8, 101);
+    place_label(prompt_entry, local.entry, center_y + 8, 101);
+}
+
+fun show_password(question, bullets) {
+    local.answer = "";
+    for (local.index = 0; local.index < bullets; local.index++) {
+        local.answer += "•";
+    }
+    show_prompt(question, local.answer);
+}
+
+fun hide_prompt() {
+    prompt_background.SetOpacity(0);
+    prompt_label.SetOpacity(0);
+    prompt_entry.SetOpacity(0);
+}
+
+fun show_message(message) {
+    local.image = Image.Text(message, 0.94, 0.95, 0.98, 1, "Sans " + Math.Int(13 * display_scale));
+    place_label(boot_message, local.image, screen_y + screen_height * 0.82, 102);
+}
+
+fun hide_message(message) {
+    boot_message.SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(show_password);
+Plymouth.SetDisplayQuestionFunction(show_prompt);
+Plymouth.SetDisplayNormalFunction(hide_prompt);
+Plymouth.SetDisplayMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);

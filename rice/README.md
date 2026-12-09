@@ -40,6 +40,10 @@ Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Ch
 
 Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/ui/color/system_theme.h), [profilinnstillinger](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/common/pref_names.h) og [systemets fargemodus](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/themes/theme_service_aura_linux.cc). Chrome administrert med en organisasjons temapolicy kan overstyre disse lokale valgene.
 
+## Oppstartsanimasjoner
+
+Revolve Glitch og Mainframe kan installeres og velges som egne Plymouth-temaer. [Installasjon, temavalg og tilbakeføring](plymouth/README.md)
+
 ## Sikkerhetskopi
 
 Erstattede filer og GNOME-innstillinger ligger i `~/.local/state/whitesur-rice/backups/<tidspunkt>-<prosess>/` (eller `XDG_STATE_HOME`). Absolutte filstier bevares under backupmappen. Før manuell tilbakeføring, stopp temabytte med `systemctl --user disable --now whitesur-rice-theme.service`. Last tilbake `gnome/interface.dconf` til `/org/gnome/desktop/interface/` og `gnome/background.dconf` til `/org/gnome/desktop/background/` med `dconf load`, og kopier tilbake ønskede filer.

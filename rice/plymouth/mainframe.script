@@ -1,0 +1,177 @@
+Window.SetBackgroundTopColor(0.043, 0.071, 0.106);
+Window.SetBackgroundBottomColor(0.043, 0.071, 0.106);
+
+rain_columns = 54;
+rain_spacing = 17;
+rain_row_height = 18;
+rain_trail = 15;
+glyph_count = 11;
+screen_units = screen_height / display_scale;
+glyph_width = 18 * display_scale;
+glyph_height = 22 * display_scale;
+lane_start = center_x - (rain_columns - 1) * rain_spacing * display_scale / 2;
+
+fun seeded_random(seed) {
+    local.value = Math.Sin(seed * 78.233 + 53.19) * 43758.5453;
+    return local.value - Math.Int(local.value);
+}
+
+for (index = 0; index < glyph_count; index++) {
+    glyphs[index].head = Image("head-" + index + ".png").Scale(glyph_width, glyph_height);
+    glyphs[index].trail = Image("trail-" + index + ".png").Scale(glyph_width, glyph_height);
+    glyphs[index].code = Image("code-" + index + ".png").Scale(glyph_width + 2 * display_scale, glyph_height + 2 * display_scale);
+}
+
+for (column = 0; column < rain_columns; column++) {
+    rain[column].speed = 95 + 145 * seeded_random(column + 4);
+    rain[column].start = seeded_random(column + 41);
+    for (segment = 0; segment < rain_trail; segment++) {
+        rain[column].trail[segment].sprite = Sprite();
+        rain[column].trail[segment].sprite.SetOpacity(0);
+        rain[column].trail[segment].glyph = -1;
+        rain[column].trail[segment].visible = 0;
+    }
+}
+
+fun draw_rain(time) {
+    local.span = screen_units + rain_trail * rain_row_height + 70;
+    local.head_frame = Math.Int(time * 9);
+    local.tail_frame = Math.Int(time * 2.2);
+    for (local.column = 0; local.column < rain_columns; local.column++) {
+        local.distance = time * rain[local.column].speed + rain[local.column].start * local.span;
+        local.head = local.distance - Math.Int(local.distance / local.span) * local.span - 30;
+        local.x = lane_start + local.column * rain_spacing * display_scale - glyph_width / 2;
+        for (local.segment = 0; local.segment < rain_trail; local.segment++) {
+            local.track = rain[local.column].trail[local.segment];
+            local.y = local.head - local.segment * rain_row_height;
+            if (local.y < -rain_row_height || local.y > screen_units) {
+                if (local.track.visible) {
+                    local.track.sprite.SetOpacity(0);
+                    local.track.visible = 0;
+                }
+            } else {
+                local.change = local.tail_frame;
+                if (local.segment == 0) local.change = local.head_frame;
+                local.glyph = Math.Int(seeded_random(local.column * 67 + local.segment * 139 + local.change) * glyph_count);
+                if (local.glyph != local.track.glyph) {
+                    local.image = glyphs[local.glyph].trail;
+                    if (local.segment == 0) local.image = glyphs[local.glyph].head;
+                    local.track.sprite.SetImage(local.image);
+                    local.track.glyph = local.glyph;
+                }
+                if (!local.track.visible) {
+                    local.strength = 1 - local.segment / rain_trail;
+                    local.track.sprite.SetOpacity(0.12 + 0.72 * local.strength * local.strength);
+                    local.track.visible = 1;
+                }
+                local.track.sprite.SetPosition(local.x, screen_y + local.y * display_scale, 3);
+            }
+        }
+    }
+}
+
+glow_size = 292 * display_scale;
+glow = Sprite(Image("glow.png").Scale(glow_size, glow_size));
+glow.SetPosition(center_x - glow_size / 2, center_y - glow_size / 2, 4);
+matrix_font = "Ubuntu " + Math.Int(19 * display_scale);
+for (index = 0; index < matrix_message_count; index++) {
+    sample = Image.Text(matrix_messages[index].text, 0.54, 0.98, 0.62, 1, matrix_font);
+    matrix_messages[index].left = center_x - sample.GetWidth() / 2;
+    matrix_messages[index].height = sample.GetHeight();
+}
+title = Sprite();
+title.SetOpacity(0);
+caret_width = 13 * display_scale;
+caret_height = 24 * display_scale;
+caret = Sprite(Image("caret.png").Scale(caret_width, caret_height));
+caret.SetOpacity(0);
+last_message = -1;
+last_prefix = -1;
+title_width = 0;
+
+code_columns = 22;
+code_spacing = 15 * display_scale;
+code_x = center_x - (code_columns - 1) * code_spacing / 2;
+for (index = 0; index < code_columns; index++) {
+    code[index] = Sprite();
+    code[index].SetPosition(code_x + index * code_spacing - (glyph_width + 2 * display_scale) / 2,
+                            center_y - (glyph_height + 2 * display_scale) / 2, 6);
+    code[index].SetOpacity(0);
+}
+showing_code = 0;
+last_code_frame = -1;
+
+fun draw_code(time) {
+    title.SetOpacity(0);
+    caret.SetOpacity(0);
+    local.code_frame = Math.Int(time * 30);
+    if (last_code_frame != local.code_frame) {
+        for (local.column = 0; local.column < code_columns; local.column++) {
+            local.index = Math.Int(seeded_random(local.code_frame * 67 + local.column * 139) * glyph_count);
+            code[local.column].SetImage(glyphs[local.index].code);
+            code[local.column].SetOpacity(1);
+        }
+        global.last_code_frame = local.code_frame;
+    }
+    global.showing_code = 1;
+}
+
+type_rate = 9;
+line_hold = 1.25;
+code_duration = 2.8;
+code_start = matrix_messages[0].length / type_rate + line_hold;
+code_end = code_start + code_duration;
+
+fun draw_message(time) {
+    if (time >= code_start && time < code_end) {
+        draw_code(time - code_start);
+        return;
+    }
+    if (showing_code) {
+        for (local.column = 0; local.column < code_columns; local.column++) {
+            code[local.column].SetOpacity(0);
+        }
+        global.showing_code = 0;
+    }
+
+    local.line_time = time;
+    if (time >= code_end) local.line_time = time - code_duration;
+    local.index = 0;
+    local.line = matrix_messages[local.index];
+    while (local.index < matrix_message_count - 1 && local.line_time >= local.line.length / type_rate + line_hold) {
+        local.line_time -= local.line.length / type_rate + line_hold;
+        local.index++;
+        local.line = matrix_messages[local.index];
+    }
+    local.count = Math.Min(local.line.length, Math.Int(local.line_time * type_rate));
+    if (local.index != last_message || local.count != last_prefix) {
+        global.title_width = 0;
+        if (local.count == 0) {
+            title.SetOpacity(0);
+        } else {
+            local.prefix = local.line.text.SubString(0, local.line.offsets[local.count]);
+            local.image = Image.Text(local.prefix, 0.54, 0.98, 0.62, 1, matrix_font);
+            title.SetImage(local.image);
+            title.SetPosition(local.line.left, center_y - local.line.height / 2, 6);
+            title.SetOpacity(1);
+            global.title_width = local.image.GetWidth();
+        }
+        global.last_message = local.index;
+        global.last_prefix = local.count;
+    }
+    caret.SetPosition(local.line.left + title_width, center_y - caret_height / 2, 6);
+    caret.SetOpacity(local.count < local.line.length || Math.Int(time * 2) % 2 == 0);
+}
+
+refresh_rate = 30;
+frame = 0;
+
+fun animate_mainframe() {
+    local.time = frame / refresh_rate;
+    draw_rain(local.time);
+    draw_message(local.time);
+    global.frame++;
+}
+
+Plymouth.SetRefreshRate(refresh_rate);
+Plymouth.SetRefreshFunction(animate_mainframe);
