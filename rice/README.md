@@ -20,7 +20,7 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 
 ## Lys og mørk modus
 
-`whitesur-rice-theme.service` følger GNOMEs utseendevalg og velger `WhiteSur-Rice-Light` eller `WhiteSur-Rice-Dark`. GTK 4-overstyringen importerer CSS via absolutt fil-URI, slik at temabildene finnes også når hjemmemappen inneholder mellomrom. Noen åpne GTK 4-/libadwaita-apper må startes på nytt for å lese ny CSS. Flatpak-apper med egen sandkasse er ikke konfigurert av denne installasjonen.
+`whitesur-rice-theme.service` følger GNOMEs utseendevalg og velger `WhiteSur-Rice-Light` eller `WhiteSur-Rice-Dark`. På GNOME 46 følger også tittellinjen på åpne X11- og Xwayland-vinduer temabytte. Mutter henter rammefargene fra det aktive GTK-temaet. GTK 4-overstyringen importerer CSS via absolutt fil-URI, slik at temabildene finnes også når hjemmemappen inneholder mellomrom. Noen åpne GTK 4-/libadwaita-apper må startes på nytt for å lese ny CSS. Flatpak-apper med egen sandkasse er ikke konfigurert av denne installasjonen.
 
 WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises som egne valg i GNOME. Velg motiv én gang, så følger lys og mørk variant GNOMEs utseendevalg. Installasjonen beholder valgt motiv.
 

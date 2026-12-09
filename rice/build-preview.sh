@@ -76,6 +76,30 @@ for variant in Light Dark; do
   test -s "$theme_dir/gtk-3.0/gtk.css"
   test -s "$theme_dir/gtk-4.0/gtk.css"
   sed -i '/^IconTheme=/d; /^CursorTheme=/d' "$theme_dir/index.theme"
+
+  # GTK 4.2+ loads this named theme again on appearance changes. Rice's
+  # per-user libadwaita override imports gtk-4.0 directly and is cached.
+  # Paint Mutter's windowhandle, a child untouched by the cached headerbar rule.
+  mkdir -p -- "$theme_dir/gtk-4.2"
+  for sheet in "$theme_dir/gtk-4.0/gtk.css" "$theme_dir/gtk-4.0/gtk-dark.css"; do
+    [[ -f "$sheet" ]] || continue
+    {
+      printf '@import url("../gtk-4.0/%s");\n' "${sheet##*/}"
+      sed -nE 's/^@define-color headerbar_(bg|fg|backdrop)_color /@define-color rice_frame_\1 /p' "$sheet"
+      cat <<'CSS'
+.default-decoration > headerbar.default-decoration > windowhandle {
+  background-color: @rice_frame_bg;
+  color: @rice_frame_fg;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.default-decoration > headerbar.default-decoration > windowhandle:backdrop {
+  background-color: @rice_frame_backdrop;
+  color: mix(@rice_frame_fg, @rice_frame_backdrop, 0.3);
+}
+CSS
+    } > "$theme_dir/gtk-4.2/${sheet##*/}"
+  done
 done
 
 mkdir -p -- "$build_dir/share/backgrounds/whitesur-rice" "$build_dir/share/gnome-background-properties"

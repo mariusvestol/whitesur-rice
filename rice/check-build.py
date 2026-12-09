@@ -57,7 +57,14 @@ for variant in Light Dark; do
   theme="$2/WhiteSur-Rice-$variant"
   mkdir -p "$theme/gtk-3.0" "$theme/gtk-4.0" "$HOME/.local/bin"
   echo compiled > "$theme/gtk-3.0/gtk.css"
-  echo compiled > "$theme/gtk-4.0/gtk.css"
+  color=white
+  [[ "$variant" == Light ]] || color=black
+  printf '@define-color headerbar_bg_color %s;\n' "$color" > "$theme/gtk-4.0/gtk.css"
+  echo '@define-color headerbar_bg_color black;' > "$theme/gtk-4.0/gtk-dark.css"
+  for sheet in "$theme"/gtk-4.0/*.css; do
+    echo '@define-color headerbar_fg_color silver;' >> "$sheet"
+    echo '@define-color headerbar_backdrop_color gray;' >> "$sheet"
+  done
   printf 'Name=Rice\nIconTheme=old\nCursorTheme=old\n' > "$theme/index.theme"
   echo launcher > "$HOME/.local/bin/preview-launcher"
 done
@@ -69,6 +76,15 @@ done
         self.assertEqual(len(builds), 1)
         build = builds[0]
         self.assertTrue((build / 'share/themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css').is_file())
+        for variant, normal in [('Light', 'white'), ('Dark', 'black')]:
+            theme = build / 'share/themes' / f'WhiteSur-Rice-{variant}'
+            for sheet, color in [('gtk.css', normal), ('gtk-dark.css', 'black')]:
+                named = (theme / 'gtk-4.2' / sheet).read_text()
+                self.assertIn(f'@import url("../gtk-4.0/{sheet}");', named)
+                self.assertIn(f'@define-color rice_frame_bg {color};', named)
+                self.assertIn('@define-color rice_frame_fg silver;', named)
+                self.assertIn('@define-color rice_frame_backdrop gray;', named)
+                self.assertNotIn('rice_frame_bg', (theme / 'gtk-4.0' / sheet).read_text())
         catalog = build / 'share/gnome-background-properties/whitesur-rice.xml'
         for wallpaper in ET.parse(catalog).getroot():
             for key in ('filename', 'filename-dark'):

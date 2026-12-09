@@ -249,7 +249,8 @@ def main():
     marker = STATE / 'whitesur-rice/revision'
     root = STATE / 'whitesur-rice/backups' / (datetime.now().strftime('%Y%m%d-%H%M%S') + f'-{os.getpid()}')
     required = [DATA / f'themes/WhiteSur-Rice-{v}/gtk-{g}/gtk.css'
-                for v in ('Light', 'Dark') for g in ('3.0', '4.0')]
+                for v in ('Light', 'Dark') for g in ('3.0', '4.0', '4.2')]
+    required += [DATA / f'themes/WhiteSur-Rice-{v}/gtk-4.2/gtk-dark.css' for v in ('Light', 'Dark')]
     required += [DATA / f'backgrounds/whitesur-rice/{name}-nord-{mode}.png'
                  for name in ('WhiteSur', 'Mojave') for mode in ('light', 'dark')]
     required += [CONFIG / 'gtk-4.0/gtk.css', CONFIG / 'gtk-4.0/gtk-dark.css',
