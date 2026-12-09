@@ -54,8 +54,22 @@
 
     paintPath(ctx, 'M -.01 .392 C .16 .467 .34 .61 .53 .666 C .70 .733 .86 .748 1.01 .765 L 1.01 1.01 H -.01 Z',
       gradient(ctx, 0, .39, .86, 1, palette.lower));
-    paintPath(ctx, 'M .53 .535 C .68 .57 .84 .573 1.01 .535 V .665 C .82 .63 .66 .58 .53 .535 Z',
-      gradient(ctx, .52, .54, 1, .7, palette.copper));
+
+    // Myk kile: move each control point above the arc by a linear amount.
+    // The full width and its center crop both average 1.9% copper coverage.
+    const copperEdge = (x, y) => [x, y - .019 * (.1 + 1.8 * x)];
+    const copper = new Path2D();
+    copper.moveTo(...copperEdge(-.01, .27));
+    copper.bezierCurveTo(...copperEdge(.16, .34), ...copperEdge(.33, .48), ...copperEdge(.53, .535));
+    copper.bezierCurveTo(...copperEdge(.71, .585), ...copperEdge(.83, .614), ...copperEdge(1.01, .64));
+    // Continue just below the arc to keep the join closed along its entire length.
+    copper.lineTo(1.01, .644);
+    copper.bezierCurveTo(.83, .618, .71, .589, .53, .539);
+    copper.bezierCurveTo(.33, .484, .16, .344, -.01, .274);
+    copper.closePath();
+    ctx.fillStyle = gradient(ctx, .05, .28, 1, .7, palette.copper);
+    ctx.fill(copper);
+
     paintPath(ctx, 'M -.01 .27 C .16 .34 .33 .48 .53 .535 C .71 .585 .83 .614 1.01 .64 V .765 C .86 .748 .70 .733 .53 .666 C .34 .61 .16 .467 -.01 .392 Z',
       gradient(ctx, .1, .28, .91, .83, palette.arc));
 

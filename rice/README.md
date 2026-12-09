@@ -24,7 +24,7 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 
 WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises som egne valg i GNOME. Velg motiv én gang, så følger lys og mørk variant GNOMEs utseendevalg. Installasjonen beholder valgt motiv.
 
-Nordbuer og Kobberspor har også egne **32:9**-valg under **Settings → Appearance**, med tynnere former og bilder på 5120 × 1440 piksler.
+Nordbuer har samme Myk kile-motiv i 16:9 (7680 × 4320) og 32:9 (15360 × 4320). Velg **Nordbuer 32:9** under **Settings → Appearance** for et helbilde på ultrabredskjermen og et tilsvarende midtutsnitt på laptopen. Kobberspor har et eget **32:9**-valg i 5120 × 1440.
 
 ## Dock
 
