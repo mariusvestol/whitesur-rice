@@ -29,12 +29,12 @@ def worker():
             css.write_text('/* test theme */\n')
     backgrounds = build / 'backgrounds/whitesur-rice'
     backgrounds.mkdir(parents=True)
-    for name in ('WhiteSur', 'Mojave'):
-        for mode in ('light', 'dark'):
-            (backgrounds / f'{name}-nord-{mode}.png').write_bytes(b'fixture')
     catalog = build / 'gnome-background-properties/whitesur-rice.xml'
     catalog.parent.mkdir()
     catalog.write_bytes((Path(__file__).parent / 'backgrounds.xml').read_bytes())
+    for wallpaper in ET.parse(catalog).getroot():
+        for key in ('filename', 'filename-dark'):
+            (backgrounds / Path(wallpaper.findtext(key)).name).write_bytes(b'fixture')
     gtk = installer.CONFIG / 'gtk-4.0/gtk.css'
     gtk.parent.mkdir(parents=True)
     gtk.write_text('/* user override */\n')

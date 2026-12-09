@@ -22,7 +22,7 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 
 `whitesur-rice-theme.service` følger GNOMEs utseendevalg og velger `WhiteSur-Rice-Light` eller `WhiteSur-Rice-Dark`. GTK 4-overstyringen importerer CSS via absolutt fil-URI, slik at temabildene finnes også når hjemmemappen inneholder mellomrom. Noen åpne GTK 4-/libadwaita-apper må startes på nytt for å lese ny CSS. Flatpak-apper med egen sandkasse er ikke konfigurert av denne installasjonen.
 
-WhiteSur Nord og Mojave Nord vises som to valg i GNOME. Velg motiv én gang: hver oppføring peker på både lys og mørk bildefil. Installasjonen beholder valgt Nord-motiv og lar andre egendefinerte bakgrunner stå.
+WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises som egne valg i GNOME. Velg motiv én gang, så følger lys og mørk variant GNOMEs utseendevalg. Installasjonen beholder valgt motiv.
 
 ## Google Chrome
 
@@ -86,7 +86,7 @@ Hvis en nødvendig installasjonsmappe, for eksempel `gnome-background-properties
 
 ## Bygg en forhåndsvisning
 
-Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `sassc`, `glib-compile-resources` og `xmllint`. De fire Nord-bildene følger med i `rice/wallpapers`; en annen bildemappe kan angis som argument.
+Kjør `bash rice/build-preview.sh` fra roten av repoet. Bygget bruker `sassc`, `glib-compile-resources` og `xmllint`. Bakgrunnsparene følger med i `rice/wallpapers`. Du kan angi en annen mappe for WhiteSur Nord- og Mojave Nord-bildene som argument.
 
 Bubblewrap brukes hvis det finnes og kan starte. Hvis systemet avviser for eksempel `loopback: Failed RTM_NEWADDR` eller oppsett av bruker-ID-er, bruker bygget en vanlig brukerprosess med kildekopi, midlertidig hjem, eget arbeidsområde og et rent miljø uten kobling til skrivebordsøkta. Dette er ikke en OS-sandkasse. Det endrer ikke AppArmor eller sysctl og kjører ikke kompileringen med sudo. Bubblewrap er valgfritt. Faktiske kompileringsfeil stopper fortsatt installasjonen.
 

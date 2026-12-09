@@ -13,4 +13,28 @@
     <filename-dark>../backgrounds/whitesur-rice/Mojave-nord-dark.png</filename-dark>
     <options>zoom</options>
   </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Nordbuer</name>
+    <filename>../backgrounds/whitesur-rice/Nordbuer-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Nordbuer-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Kobberspor</name>
+    <filename>../backgrounds/whitesur-rice/Kobberspor-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Kobberspor-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Basalt</name>
+    <filename>../backgrounds/whitesur-rice/Basalt-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Basalt-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Kretslinjer</name>
+    <filename>../backgrounds/whitesur-rice/Kretslinjer-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Kretslinjer-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
 </wallpapers>

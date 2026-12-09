@@ -18,14 +18,21 @@ for dependency in sassc glib-compile-resources xmllint; do
 done
 
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-wallpaper_source="${1:-$repo_dir/rice/wallpapers}"
-wallpapers=(WhiteSur-nord-light.png WhiteSur-nord-dark.png Mojave-nord-light.png Mojave-nord-dark.png)
-for wallpaper in "${wallpapers[@]}"; do
-  if [[ ! -f "$wallpaper_source/$wallpaper" || ! -r "$wallpaper_source/$wallpaper" ]]; then
-    printf 'Finner ikke %s\n' "$wallpaper_source/$wallpaper" >&2
+catalog="$repo_dir/rice/backgrounds.xml"
+wallpaper_paths="$(xmllint --xpath '/wallpapers/wallpaper/filename/text() | /wallpapers/wallpaper/filename-dark/text()' "$catalog")"
+wallpaper_sources=()
+while IFS= read -r path; do
+  wallpaper="${path##*/}"
+  wallpaper_file="$repo_dir/rice/wallpapers/$wallpaper"
+  if [[ -n "${1:-}" && ( "$wallpaper" == WhiteSur-nord-*.png || "$wallpaper" == Mojave-nord-*.png ) ]]; then
+    wallpaper_file="$1/$wallpaper"
+  fi
+  if [[ ! -f "$wallpaper_file" || ! -r "$wallpaper_file" ]]; then
+    printf 'Finner ikke %s\n' "$wallpaper_file" >&2
     exit 1
   fi
-done
+  wallpaper_sources+=("$wallpaper_file")
+done <<< "$wallpaper_paths"
 
 mkdir -p -- "$repo_dir/.build"
 build_dir="$(mktemp -d "$repo_dir/.build/preview.XXXXXXXX")"
@@ -72,10 +79,8 @@ for variant in Light Dark; do
 done
 
 mkdir -p -- "$build_dir/share/backgrounds/whitesur-rice" "$build_dir/share/gnome-background-properties"
-for wallpaper in "${wallpapers[@]}"; do
-  cp -- "$wallpaper_source/$wallpaper" "$build_dir/share/backgrounds/whitesur-rice/"
-done
-cp -- "$repo_dir/rice/backgrounds.xml" "$build_dir/share/gnome-background-properties/whitesur-rice.xml"
+cp -- "${wallpaper_sources[@]}" "$build_dir/share/backgrounds/whitesur-rice/"
+cp -- "$catalog" "$build_dir/share/gnome-background-properties/whitesur-rice.xml"
 xmllint --noout "$build_dir/share/gnome-background-properties/whitesur-rice.xml"
 
 rm -rf -- "$build_dir/source" "$build_dir/home" "$build_dir/tmp"

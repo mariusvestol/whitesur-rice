@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 RICE = Path(__file__).resolve().parent
 
@@ -68,6 +69,10 @@ done
         self.assertEqual(len(builds), 1)
         build = builds[0]
         self.assertTrue((build / 'share/themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css').is_file())
+        catalog = build / 'share/gnome-background-properties/whitesur-rice.xml'
+        for wallpaper in ET.parse(catalog).getroot():
+            for key in ('filename', 'filename-dark'):
+                self.assertTrue((catalog.parent / wallpaper.findtext(key)).resolve().is_file())
         self.assertNotIn('IconTheme', (build / 'share/themes/WhiteSur-Rice-Light/index.theme').read_text())
         self.assertFalse((build / 'source').exists())
         self.assertFalse((build / 'home').exists())
