@@ -20,6 +20,9 @@ class GdmTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name) / "user's home"
         self.root.mkdir()
+        backgrounds = mock.patch.object(gdm, 'BACKGROUNDS', self.root / 'shared-backgrounds')
+        backgrounds.start()
+        self.addCleanup(backgrounds.stop)
         self.theme = self.root / 'shell'
         self.theme.mkdir()
         (self.theme / 'gnome-shell.css').write_text(
@@ -71,7 +74,7 @@ class GdmTests(unittest.TestCase):
         self.assertEqual(image, (gdm.SOURCE / 'wallpapers/WhiteSur-nord-dark.png').read_bytes())
         css = subprocess.check_output(['gresource', 'extract', str(self.resource),
                                        gdm.PREFIX + 'gdm.css'], text=True)
-        self.assertNotIn(str(self.root), css)
+        self.assertIn(gdm.wallpaper(os.getuid()).as_uri(), css)
         self.assertIn('WhiteSur Rice login screen', css)
         before = self.resource.stat().st_mtime_ns
         gdm.build(self.theme, self.resource)
@@ -102,6 +105,25 @@ class GdmTests(unittest.TestCase):
         gdm.install(self.resource)
         self.assertEqual(self.commands, [])
         self.assertEqual(self.target.stat().st_mtime_ns, before)
+
+    def test_shared_background_is_user_owned_and_not_replaced_on_update(self):
+        gdm.install(self.resource)
+        picture = gdm.wallpaper(os.getuid())
+        self.assertEqual(picture.parent.stat().st_uid, os.getuid())
+        self.assertEqual(picture.stat().st_uid, os.getuid())
+        picture.write_bytes(b'user-selected picture')
+        with (self.theme / 'gnome-shell.css').open('a') as css:
+            css.write('.login-dialog { font-size: 12pt; }')
+        gdm.build(self.theme, self.resource)
+        gdm.install(self.resource)
+        self.assertEqual(picture.read_bytes(), b'user-selected picture')
+        # A root update must never follow a user-controlled image symlink.
+        outside = self.root / 'protected'
+        outside.write_text('keep')
+        picture.unlink()
+        picture.symlink_to(outside)
+        gdm.prepare_background(os.getuid(), self.resource)
+        self.assertEqual(outside.read_text(), 'keep')
 
     def test_gdm_can_read_resources_with_restrictive_install_umask(self):
         previous = os.umask(0o077)
@@ -159,12 +181,14 @@ class DesktopIntegrationTests(unittest.TestCase):
     def test_only_changed_login_theme_requests_sudo(self):
         for changed in (False, True):
             with mock.patch.object(gdm, 'build'), mock.patch.object(gdm, 'current', return_value=not changed), \
+                    mock.patch.object(desktop, 'replace'), \
                     mock.patch.object(desktop.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
                 desktop.install_login()
-            self.assertEqual(run.call_count, int(changed))
+            sudo_calls = [call.args[0] for call in run.call_args_list if call.args[0][0] == 'sudo']
+            self.assertEqual(len(sudo_calls), int(changed))
             if changed:
-                self.assertEqual(run.call_args.args[0][:2], ['sudo', 'python3'])
-                self.assertIn('--install', run.call_args.args[0])
+                self.assertEqual(sudo_calls[0][:2], ['sudo', 'python3'])
+                self.assertIn('--install', sudo_calls[0])
 
     def test_missing_sudo_auth_reports_ready_but_inactive(self):
         with mock.patch.object(gdm, 'build'), mock.patch.object(gdm, 'current', return_value=False), \

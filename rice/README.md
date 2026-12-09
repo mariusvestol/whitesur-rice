@@ -42,9 +42,20 @@ Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.goog
 
 ## Innloggingsskjermen (GDM)
 
-GDM viser brukervalg og passordfelt **før innlogging**. Den bruker et eget systemtema og leser ikke GTK-temaet i brukerens hjemmemappe. Rice-oppdateringen bygger nå et eget GDM-tema fra `WhiteSur-Rice-Dark`, med WhiteSur Nord i mørk variant og skjult Ubuntu-logo. Innloggingsskjermen er felles for alle brukere og bruker derfor en fast mørk variant. Skrivebordets lys/mørk-bytte virker fortsatt etter innlogging.
+GDM viser brukervalg og passordfelt **før innlogging**. Den bruker et eget systemtema og leser ikke GTK-temaet i brukerens hjemmemappe. Rice-oppdateringen bygger et eget GDM-tema fra `WhiteSur-Rice-Dark`, med mørke kontroller og skjult Ubuntu-logo. **Bakgrunnen følger bakgrunnsvalget ditt i GNOME**, inkludert bildet for aktiv lys/mørk-modus. WhiteSur Nord brukes som reserve inntil første synkronisering.
 
-Temaet pakkes med alle bildene i én kontrollert ressursfil. Den installeres i `/usr/local/share/whitesur-rice/gdm/` og velges via Ubuntus `gdm-theme.gresource`-alternativ (eldre `gdm3-theme.gresource` støttes også). Yaru-filer og tidligere temafiler overskrives ikke. Gjeldende temavalg lagres i `/var/lib/whitesur-rice/gdm.json` for tilbakeføring. Oppsettet er laget for Ubuntu 24.04 / GNOME 46.
+Temaets faste bilder pakkes i en kontrollert ressursfil. Den installeres i `/usr/local/share/whitesur-rice/gdm/` og velges via Ubuntus `gdm-theme.gresource`-alternativ (eldre `gdm3-theme.gresource` støttes også). Yaru-filer og tidligere temafiler overskrives ikke. Gjeldende temavalg lagres i `/var/lib/whitesur-rice/gdm.json` for tilbakeføring. Oppsettet er laget for Ubuntu 24.04 / GNOME 46.
+
+Første oppdatering oppretter en egen bildemappe med sudo. Deretter følger brukertjenesten `whitesur-rice-background.service` endringer i bakgrunn og fargemodus uten flere passordspørsmål. Den lager en PNG-kopi av valgt bakgrunn i `/var/lib/whitesur-rice/login-backgrounds/<uid>/background.png`, som GDM kan lese også før hjemmemappen er tilgjengelig. Bare den avgrensede bildemappen eies av brukeren; tjenesten kjører uten root og endrer ingen systeminnstillinger. Personlige bilder legges ikke i Git.
+
+Tjenesten bruker GNOMEs bildeplassering og bakgrunnsfarger. Manglende eller ugyldige bilder beholder siste fungerende innloggingsbakgrunn. XML-lysbildefremvisninger eksporteres som et øyeblikksbilde ved valg eller modusbytte. GDM er felles for maskinen og følger brukeren som sist aktiverte Rice-temaet med sudo. Kopien bevares gjennom utlogging og omstart. Revolve Glitch-animasjonen fortsetter å være et eget Plymouth-tema.
+
+Status og manuell synkronisering:
+
+```bash
+systemctl --user status whitesur-rice-background.service
+python3 ~/.local/bin/whitesur-rice-background.py
+```
 
 `./update.sh --only rice` i dotfiles aktiverer dette med sudo ved første installasjon eller endringer. Uendret GDM-tema hoppes over. Innloggingsskjermen startes ikke på nytt av skriptet, fordi det ville avslutte skrivebordsøkten. Etter vellykket aktivering vises temaet når GDM starter igjen, for eksempel etter en omstart.
 
@@ -86,3 +97,4 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 `python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
 `python3 rice/check-plymouth.py` tester Revolve som standard, oppdatering av boot-temaer, uendrede installasjoner og tilbakeføring ved feil uten å endre systemets oppstartsfiler.
 `python3 rice/check-gdm.py` bygger og validerer GDM-ressursen og tester temavalg, oppdatering og tilbakeføring i midlertidige mapper. Den bruker ikke sudo og starter ikke GDM på nytt.
+`python3 rice/check-background.py` tester bildeeksport, lys/mørk-valg, manglende filer, filrettigheter og reelle innstillingsendringer mot en bakgrunnstjeneste i en isolert D-Bus-økt. Den endrer ikke dine bakgrunnsinnstillinger.

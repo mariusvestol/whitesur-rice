@@ -111,12 +111,25 @@ def install_login():
     gdm.build(DATA / 'themes/WhiteSur-Rice-Dark/gnome-shell', resource)
     if gdm.current(resource):
         print('GDM bruker allerede siste WhiteSur Rice-tema.')
-        return
-    print('Aktiverer WhiteSur Rice for innloggingsskjermen (krever sudo).', flush=True)
-    result = subprocess.run(['sudo', 'python3', str(REPO / 'rice/gdm.py'), '--install', str(resource)])
+    else:
+        print('Aktiverer WhiteSur Rice for innloggingsskjermen (krever sudo).', flush=True)
+        result = subprocess.run(['sudo', 'python3', str(REPO / 'rice/gdm.py'), '--install', str(resource)])
+        if result.returncode:
+            raise SystemExit('GDM er klargjort, men ikke aktivert. Kjør ./update.sh --only rice '
+                             'i terminalen og oppgi sudo-passordet der.')
+    backup_root = STATE / 'whitesur-rice/backups' / (
+        datetime.now().strftime('%Y%m%d-%H%M%S') + f'-{os.getpid()}')
+    helper = Path.home() / '.local/bin/whitesur-rice-background.py'
+    replace(REPO / 'rice/background-sync.py', helper, backup_root)
+    replace(REPO / 'rice/whitesur-rice-background.service',
+            CONFIG / 'systemd/user/whitesur-rice-background.service', backup_root)
+    # Run once in this desktop session, then subscribe to future preference changes.
+    result = subprocess.run(['python3', str(helper)])
     if result.returncode:
-        raise SystemExit('GDM er klargjort, men ikke aktivert. Kjør ./update.sh --only rice '
-                         'i terminalen og oppgi sudo-passordet der.')
+        print('Bakgrunnsbildet kunne ikke kopieres nå; bakgrunnstjenesten prøver ved neste endring.')
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+    subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-background.service'], check=True)
+    subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-background.service'], check=True)
 
 
 def install(build, root):

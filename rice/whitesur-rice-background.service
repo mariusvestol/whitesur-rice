@@ -1,0 +1,11 @@
+[Unit]
+Description=Follow the user's wallpaper on the WhiteSur Rice login screen
+
+[Service]
+Environment=GIO_USE_VFS=local
+ExecStart=/usr/bin/python3 %h/.local/bin/whitesur-rice-background.py --watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
