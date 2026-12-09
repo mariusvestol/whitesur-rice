@@ -12,7 +12,7 @@ git pull --ff-only origin main
 bash rice/install.sh
 ```
 
-Manglende byggeverktøy og Plymouth-pakker installeres med apt/sudo. Skrivebordstemaene installeres i brukerens mapper; boot-temaene installeres i systemet med sudo når de trenger oppdatering. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge GTK-temaene før det erstatter filer. Uendret Git-revisjon og eksisterende GTK-installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
+Manglende byggeverktøy og Plymouth-pakker installeres med apt/sudo. Skrivebordstemaene installeres i brukerens mapper; boot- og GDM-temaene installeres i systemet med sudo når de trenger oppdatering. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge GTK-temaene før det erstatter filer. Uendret Git-revisjon og eksisterende GTK-installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
 
 [Dotfiles](https://github.com/mariusvestol/dotfiles) henter denne grenen og kaller `rice/install.sh` når `./update.sh` eller `./update.sh --only rice` kjøres. Endringer i utseendet skal pushes hit; det trengs ingen tilsvarende endring i dotfiles. Ingen tidsstyrt bakgrunnsoppdatering er aktivert.
 
@@ -40,6 +40,29 @@ Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Ch
 
 Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/ui/color/system_theme.h), [profilinnstillinger](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/common/pref_names.h) og [systemets fargemodus](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/themes/theme_service_aura_linux.cc). Chrome administrert med en organisasjons temapolicy kan overstyre disse lokale valgene.
 
+## Innloggingsskjermen (GDM)
+
+GDM viser brukervalg og passordfelt **før innlogging**. Den bruker et eget systemtema og leser ikke GTK-temaet i brukerens hjemmemappe. Rice-oppdateringen bygger nå et eget GDM-tema fra `WhiteSur-Rice-Dark`, med WhiteSur Nord i mørk variant og skjult Ubuntu-logo. Innloggingsskjermen er felles for alle brukere og bruker derfor en fast mørk variant. Skrivebordets lys/mørk-bytte virker fortsatt etter innlogging.
+
+Temaet pakkes med alle bildene i én kontrollert ressursfil. Den installeres i `/usr/local/share/whitesur-rice/gdm/` og velges via Ubuntus `gdm-theme.gresource`-alternativ (eldre `gdm3-theme.gresource` støttes også). Yaru-filer og tidligere temafiler overskrives ikke. Gjeldende temavalg lagres i `/var/lib/whitesur-rice/gdm.json` for tilbakeføring. Oppsettet er laget for Ubuntu 24.04 / GNOME 46.
+
+`./update.sh --only rice` i dotfiles aktiverer dette med sudo ved første installasjon eller endringer. Uendret GDM-tema hoppes over. Innloggingsskjermen startes ikke på nytt av skriptet, fordi det ville avslutte skrivebordsøkten. Etter vellykket aktivering vises temaet når GDM starter igjen, for eksempel etter en omstart.
+
+Et ferdig bygg kan kontrolleres uten administratorrettigheter:
+
+```bash
+python3 rice/gdm.py --build ~/.local/share/themes/WhiteSur-Rice-Dark/gnome-shell --output .build/rice-gdm.gresource
+python3 rice/gdm.py --check .build/rice-gdm.gresource
+```
+
+Sjekken returnerer 1 når ressursen ennå ikke er installert og valgt. For å gjenopprette tidligere systemtema:
+
+```bash
+sudo python3 rice/gdm.py --restore
+```
+
+Neste vanlige Rice-oppdatering velger Rice igjen. Hvis en aktivering feiler, tilbakeføres ressursfilen og temavalget. Autoinnlogging og autentiseringsinnstillinger endres ikke.
+
 ## Oppstartsanimasjoner
 
 **Revolve Glitch velges som standard** av installasjonen og dotfiles-oppdateringen. Mainframe registreres også og kan velges manuelt. Boot-temaene kontrolleres ved hver oppdatering; uendrede filer og riktig standardvalg utløser verken sudo eller ny bygging av initramfs. [Installasjon, temavalg og tilbakeføring](plymouth/README.md)
@@ -62,3 +85,4 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
 `python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
 `python3 rice/check-plymouth.py` tester Revolve som standard, oppdatering av boot-temaer, uendrede installasjoner og tilbakeføring ved feil uten å endre systemets oppstartsfiler.
+`python3 rice/check-gdm.py` bygger og validerer GDM-ressursen og tester temavalg, oppdatering og tilbakeføring i midlertidige mapper. Den bruker ikke sudo og starter ikke GDM på nytt.

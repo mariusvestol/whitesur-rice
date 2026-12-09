@@ -1,0 +1,13 @@
+/* A shared, readable login screen before any user's desktop session exists. */
+#lockDialogGroup {
+  background-color: #242c3a;
+  background-image: url("resource:///org/gnome/shell/theme/assets/background.png");
+  background-size: cover;
+}
+
+.login-dialog .login-dialog-logo-bin,
+.unlock-dialog .login-dialog-logo-bin {
+  opacity: 0;
+  height: 0;
+  padding: 0;
+}

@@ -10,6 +10,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 import chrome
+import gdm
 
 REPO = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
@@ -105,6 +106,19 @@ def install_boot():
         raise subprocess.CalledProcessError(result.returncode, result.args)
 
 
+def install_login():
+    resource = STATE / 'whitesur-rice/gdm/gnome-shell-theme.gresource'
+    gdm.build(DATA / 'themes/WhiteSur-Rice-Dark/gnome-shell', resource)
+    if gdm.current(resource):
+        print('GDM bruker allerede siste WhiteSur Rice-tema.')
+        return
+    print('Aktiverer WhiteSur Rice for innloggingsskjermen (krever sudo).', flush=True)
+    result = subprocess.run(['sudo', 'python3', str(REPO / 'rice/gdm.py'), '--install', str(resource)])
+    if result.returncode:
+        raise SystemExit('GDM er klargjort, men ikke aktivert. Kjør ./update.sh --only rice '
+                         'i terminalen og oppgi sudo-passordet der.')
+
+
 def install(build, root):
     # Validate the complete build before replacing anything on the desktop.
     for variant in ('Light', 'Dark'):
@@ -177,6 +191,7 @@ def main():
     required += [DATA / f'backgrounds/whitesur-rice/{name}-nord-{mode}.png'
                  for name in ('WhiteSur', 'Mojave') for mode in ('light', 'dark')]
     required += [CONFIG / 'gtk-4.0/gtk.css', CONFIG / 'gtk-4.0/gtk-dark.css',
+                 DATA / 'themes/WhiteSur-Rice-Dark/gnome-shell/gnome-shell.css',
                  CONFIG / 'systemd/user/whitesur-rice-theme.service',
                  Path.home() / '.local/bin/whitesur-rice-theme.py',
                  DATA / 'gnome-background-properties/whitesur-rice.xml']
@@ -187,6 +202,7 @@ def main():
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
         install_boot()
+        install_login()
         print('Siste WhiteSur Rice-revisjon er allerede installert.')
         return
     build = args.build
@@ -204,6 +220,7 @@ def main():
     # Never treat an uncommitted development build as the published revision.
     marker.write_text(revision if clean else revision.strip() + '-dirty\n')
     install_boot()
+    install_login()
     print(f'WhiteSur Rice er aktivert. Sikkerhetskopi: {root}')
 
 
