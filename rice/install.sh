@@ -5,8 +5,13 @@ if ((EUID == 0)); then
   printf 'Kjør som vanlig bruker, uten sudo.\n' >&2
   exit 1
 fi
+for argument in "$@"; do
+  if [[ "$argument" == --help || "$argument" == -h ]]; then
+    exec python3 "$repo_dir/rice/install.py" "$@"
+  fi
+done
 missing=()
-for package in sassc libglib2.0-dev-bin libxml2-utils python3 dconf-cli; do
+for package in sassc libglib2.0-dev-bin libxml2-utils python3 dconf-cli plymouth plymouth-label plymouth-theme-spinner initramfs-tools; do
   if [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" != installed ]]; then
     missing+=("$package")
   fi

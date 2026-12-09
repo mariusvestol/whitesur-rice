@@ -94,6 +94,17 @@ def install_chrome(root):
     chrome.configure()
 
 
+def install_boot():
+    installer = str(REPO / 'rice/plymouth/install.py')
+    result = subprocess.run(['python3', installer, '--check'])
+    if result.returncode == 1:
+        # Only the system-wide boot theme needs root. The desktop installer
+        # continues to run as the GNOME user, even on an unchanged revision.
+        subprocess.run(['sudo', 'python3', installer], check=True)
+    elif result.returncode:
+        raise subprocess.CalledProcessError(result.returncode, result.args)
+
+
 def install(build, root):
     # Validate the complete build before replacing anything on the desktop.
     for variant in ('Light', 'Dark'):
@@ -175,6 +186,7 @@ def main():
         subprocess.run(['systemctl', '--user', 'enable', '--now', 'whitesur-rice-theme.service'], check=True)
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
+        install_boot()
         print('Siste WhiteSur Rice-revisjon er allerede installert.')
         return
     build = args.build
@@ -191,6 +203,7 @@ def main():
     install(build.resolve(), root)
     # Never treat an uncommitted development build as the published revision.
     marker.write_text(revision if clean else revision.strip() + '-dirty\n')
+    install_boot()
     print(f'WhiteSur Rice er aktivert. Sikkerhetskopi: {root}')
 
 

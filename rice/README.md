@@ -12,7 +12,7 @@ git pull --ff-only origin main
 bash rice/install.sh
 ```
 
-Manglende byggeverktøy installeres med apt/sudo. Resten installeres i brukerens mapper. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge temaene før det erstatter filer. Uendret Git-revisjon og eksisterende installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
+Manglende byggeverktøy og Plymouth-pakker installeres med apt/sudo. Skrivebordstemaene installeres i brukerens mapper; boot-temaene installeres i systemet med sudo når de trenger oppdatering. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge GTK-temaene før det erstatter filer. Uendret Git-revisjon og eksisterende GTK-installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
 
 [Dotfiles](https://github.com/mariusvestol/dotfiles) henter denne grenen og kaller `rice/install.sh` når `./update.sh` eller `./update.sh --only rice` kjøres. Endringer i utseendet skal pushes hit; det trengs ingen tilsvarende endring i dotfiles. Ingen tidsstyrt bakgrunnsoppdatering er aktivert.
 
@@ -42,7 +42,7 @@ Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.goog
 
 ## Oppstartsanimasjoner
 
-Revolve Glitch og Mainframe kan installeres og velges som egne Plymouth-temaer. [Installasjon, temavalg og tilbakeføring](plymouth/README.md)
+**Revolve Glitch velges som standard** av installasjonen og dotfiles-oppdateringen. Mainframe registreres også og kan velges manuelt. Boot-temaene kontrolleres ved hver oppdatering; uendrede filer og riktig standardvalg utløser verken sudo eller ny bygging av initramfs. [Installasjon, temavalg og tilbakeføring](plymouth/README.md)
 
 ## Sikkerhetskopi
 
@@ -61,3 +61,4 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 `python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
 `python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
+`python3 rice/check-plymouth.py` tester Revolve som standard, oppdatering av boot-temaer, uendrede installasjoner og tilbakeføring ved feil uten å endre systemets oppstartsfiler.

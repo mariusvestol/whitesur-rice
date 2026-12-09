@@ -15,10 +15,12 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 THEME_ROOT = Path("/usr/share/plymouth/themes")
 ALTERNATIVE = "default.plymouth"
+LOCK_FILE = Path("/run/whitesur-rice-plymouth.lock")
 THEMES = {
     "revolve": ("whitesur-rice-revolve", "WhiteSur Rice Revolve Glitch"),
     "mainframe": ("whitesur-rice-mainframe", "WhiteSur Rice Mainframe"),
 }
+DEFAULT_THEME = "revolve"
 MATRIX_MESSAGES = (
     "hacker inn i mainframe",
     "PCen er nå din Marius",
@@ -87,6 +89,34 @@ def stage_themes(destination):
         (stage_dir / ".whitesur-rice").touch()
 
 
+def theme_files(directory):
+    """Compare actual content, including added/deleted assets, without following links."""
+    if directory.is_symlink() or not directory.is_dir():
+        return None
+    paths = list(directory.rglob("*"))
+    if any(path.is_symlink() for path in paths):
+        return None
+    return {path.relative_to(directory): path.read_bytes() for path in paths if path.is_file()}
+
+
+def installation_matches(staged, selection, alternatives):
+    previous, mode, registered = alternatives
+    for variant, (theme_id, _) in THEMES.items():
+        path = str(THEME_ROOT / theme_id / f"{theme_id}.plymouth")
+        if path not in registered or theme_files(staged / theme_id) != theme_files(THEME_ROOT / theme_id):
+            return False
+        if variant == selection and (previous != path or mode != "manual"):
+            return False
+    return True
+
+
+def is_current(selection=DEFAULT_THEME):
+    with tempfile.TemporaryDirectory(prefix="rice-plymouth-check-") as temporary:
+        staged = Path(temporary) / "themes"
+        stage_themes(staged)
+        return installation_matches(staged, selection, read_alternatives())
+
+
 def restore_theme_directory(backup, target):
     if target.exists():
         shutil.rmtree(target)
@@ -103,19 +133,22 @@ def restore_alternatives(previous, mode, added):
         run("update-alternatives", "--set", ALTERNATIVE, previous)
 
 
-def install_themes(selection):
+def install_themes(selection=DEFAULT_THEME):
     if os.geteuid() != 0:
         raise PermissionError("Run the installer with sudo, or use --stage to build without root.")
     plugin_dir = subprocess.check_output(["plymouth", "--get-splash-plugin-path"], text=True).strip()
     if not (Path(plugin_dir) / "script.so").is_file():
         raise ValueError("Plymouth's script plugin is required.")
 
-    with open("/run/whitesur-rice-plymouth.lock", "a", encoding="utf-8") as lock:
+    with LOCK_FILE.open("a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         previous, mode, known_alternatives = read_alternatives()
         with tempfile.TemporaryDirectory(prefix=".whitesur-rice-", dir=THEME_ROOT) as temporary:
             working_dir = Path(temporary)
             stage_themes(working_dir / "new")
+            if installation_matches(working_dir / "new", selection, (previous, mode, known_alternatives)):
+                print(f"Plymouth themes are already up to date. Selected: {previous}")
+                return
             with ExitStack() as rollback:
                 for theme_id, _ in THEMES.values():
                     target = THEME_ROOT / theme_id
@@ -152,14 +185,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--stage", type=Path, metavar="DIRECTORY", help="build the theme directories without installing them")
-    action.add_argument("--activate", choices=THEMES, help="install both themes and select one for the next boot")
+    action.add_argument("--check", action="store_true", help="check installed files and selection without sudo; exit 1 if an update is needed")
+    action.add_argument("--register-only", action="store_true", help="register both themes without changing the selected theme")
+    parser.add_argument("--activate", choices=THEMES, default=DEFAULT_THEME,
+                        help="theme for the next boot (default: revolve)")
     args = parser.parse_args()
     try:
         if args.stage:
             stage_themes(args.stage)
             print(f"Built both Plymouth themes in {args.stage.resolve()}")
+        elif args.check:
+            if not is_current(args.activate):
+                parser.exit(1, "Plymouth themes or the selected default need updating.\n")
+            print(f"Plymouth is up to date: {THEMES[args.activate][1]}")
         else:
-            install_themes(args.activate)
+            install_themes(None if args.register_only else args.activate)
     except (KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"Plymouth themes: {error}\n")
 
