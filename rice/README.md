@@ -1,19 +1,22 @@
 # WhiteSur Rice
 
-Dette er Ubuntu Rice-oppsettet for Ubuntu 24.04 og GNOME 46. Grenen `ubuntu-rice` eier GTK 3-/GTK 4-temaene, installasjonen, automatisk lys/mørk-bytte og bakgrunnsparene. Ikoner, pekere og dock endres ikke av dette repoets installasjon.
+Dette er Ubuntu Rice-oppsettet for Ubuntu 24.04 og GNOME 46. Grenen `main` eier GTK 3-/GTK 4-temaene, installasjonen, automatisk lys/mørk-bytte og bakgrunnsparene. Ikoner, pekere og dock endres ikke av dette repoets installasjon.
 
 ## Installer eller oppdater
 
 Kjør i GNOME-sesjonen som vanlig bruker:
 
 ```bash
-git pull --ff-only origin ubuntu-rice
+git switch main
+git pull --ff-only origin main
 bash rice/install.sh
 ```
 
 Manglende byggeverktøy installeres med apt/sudo. Resten installeres i brukerens mapper. Skriptet bygger først i en midlertidig arbeidsmappe og kontrollerer begge temaene før det erstatter filer. Uendret Git-revisjon og eksisterende installasjon hoppes over; `bash rice/install.sh --force` installerer på nytt.
 
 [Dotfiles](https://github.com/mariusvestol/dotfiles) henter denne grenen og kaller `rice/install.sh` når `./update.sh` eller `./update.sh --only rice` kjøres. Endringer i utseendet skal pushes hit; det trengs ingen tilsvarende endring i dotfiles. Ingen tidsstyrt bakgrunnsoppdatering er aktivert.
+
+Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` etter `git pull --ff-only` i dotfiles og neste `./update.sh`. Lokale endringer og egne commits overskrives ikke.
 
 ## Lys og mørk modus
 
