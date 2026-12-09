@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · WhiteSur Nord</name>
+    <filename>../backgrounds/whitesur-rice/WhiteSur-nord-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/WhiteSur-nord-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Mojave Nord</name>
+    <filename>../backgrounds/whitesur-rice/Mojave-nord-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Mojave-nord-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>

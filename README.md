@@ -5,6 +5,8 @@
 <p align="center"> <b> A macOS like theme for Linux GTK Desktops </b> </p>
 <br>
 
+[WhiteSur Rice – prosjekt og testbygg](rice/README.md)
+
 ## Donate
 
 If you like my project, you can buy me a coffee, many thanks ❤️ !
