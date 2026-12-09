@@ -34,7 +34,9 @@ Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** u
 
 Chrome settes automatisk til GTK-tema, systemets lys/mørk-modus og GNOMEs tittellinje med vindusknappene over fanene. Dermed bruker Chrome det aktive WhiteSur Rice-temaet. Dette gjelder den vanlige Google Chrome deb-installasjonen og profilene `Default` og `Profile *`.
 
-Chrome og Slack startes med `--ozone-platform=x11` i GNOME når en X-skjerm er tilgjengelig. På Wayland bruker de Xwayland, slik at tittellinjen får samme WhiteSur-ramme som på X11, uten Chromiums blå reserveramme. Xwayland installeres automatisk hvis det mangler; selve GNOME-sesjonen endres ikke. Vindusknappene settes til lukk, minimer og maksimer på venstre side, også ved en vanlig oppdatering. Tidligere knapperekkefølge sikkerhetskopieres. Slack bruker samme oppstartshjelper uten å lese eller skrive appens profildata. Dette gjelder deb-installasjonene; Flatpak/Snap-startfiler endres ikke.
+Chrome og Slack startes med `--ozone-platform=x11` i GNOME når en X-skjerm er tilgjengelig. På Wayland bruker de Xwayland, slik at tittellinjen får samme WhiteSur-ramme som på X11, uten Chromiums blå reserveramme. Xwayland installeres automatisk hvis det mangler; selve GNOME-sesjonen endres ikke. Vindusknappene settes til lukk, minimer og maksimer på venstre side, også ved en vanlig oppdatering. Tidligere knapperekkefølge sikkerhetskopieres. Dette gjelder deb-installasjonene; Flatpak/Snap-startfiler endres ikke.
+
+Slack får også sitt eget **Preferences → Appearance → Color Mode → System** aktivert. Dette styrer innholdet i Slack, i tillegg til GNOME-tittellinjen. Hjelperen setter bare `settings.systemThemeSyncEnabled` og `settings.userChoices.systemThemeSyncEnabled` i `~/.config/Slack/storage/root-state.json`. Andre valg, innlogginger og arbeidsområder beholdes. Opprinnelig fil sikkerhetskopieres privat under `~/.local/state/whitesur-rice/backups/slack-*/`; profilen endres bare når Slack er helt avsluttet. En åpen eller låst profil venter til neste oppstart fra docken/appmenyen. Nye profiler kan få valget før første oppstart. Ugyldige, symlenkede eller samtidig endrede profiler og en administrert policy som slår av synkronisering beholdes. Innstillingen er verifisert med Slack 4.53.292 på Linux; Slack kan endre det interne lagringsformatet i senere versjoner.
 
 Hvis Chrome er åpen under oppdateringen, avslutt Chrome helt via menyen **Avslutt**, og åpne den fra docken eller appmenyen. Profilfiler endres bare når Chrome ikke har en profillås. En lokal `google-chrome.desktop` bruker en hjelper før oppstart; samme app-ID, lenkeåpning og inkognito bevares. Nye profiler som opprettes inne i Chrome, konfigureres ved neste fulle oppstart. Egne `--user-data-dir`-profiler holdes utenfor.
 
@@ -42,6 +44,7 @@ Utseendevalgene erstatter Chromes valgte profiltema. Andre profilinnstillinger b
 
 ```bash
 python3 ~/.local/bin/whitesur-rice-chrome.py --launch /usr/bin/google-chrome-stable
+python3 ~/.local/bin/whitesur-rice-chrome.py --launch-slack /usr/bin/slack
 ```
 
 Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Chrome-/Slack-installasjon og endrede system-snarveier blir fanget opp av `./update.sh --only rice`. Etter første oppdatering må også Slack avsluttes helt og åpnes fra appmenyen/docken for å bruke det nye oppsettet. Fjerning av `~/.local/share/applications/google-chrome.desktop` eller `slack.desktop` gjenoppretter den aktuelle systemoppstarteren; neste Rice-oppdatering installerer integrasjonen igjen.

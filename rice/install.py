@@ -117,12 +117,12 @@ def install_window_controls(root):
 
 
 def install_chrome(root, applications=Path('/usr/share/applications')):
-    # Keep the existing helper name for older shortcuts; Slack shares the
-    # frame selection, but never reads or changes Chrome or Slack profiles.
+    # Keep the existing helper name for older shortcuts. Each app updates
+    # only its own appearance settings before opening its normal profile.
     helper = Path.home() / '.local/bin/whitesur-rice-chrome.py'
     replace(REPO / 'rice/chrome.py', helper, root)
     changed = False
-    for name, mode in [('google-chrome.desktop', '--launch'), ('slack.desktop', '--launch-app')]:
+    for name, mode in [('google-chrome.desktop', '--launch'), ('slack.desktop', '--launch-slack')]:
         source = applications / name
         if not source.is_file():
             continue
@@ -142,6 +142,8 @@ def install_chrome(root, applications=Path('/usr/share/applications')):
     # the next full startup, preserving URLs, incognito and the dock identity.
     if (applications / 'google-chrome.desktop').is_file():
         chrome.configure()
+    if (applications / 'slack.desktop').is_file():
+        chrome.configure_slack()
 
 
 def install_boot():

@@ -178,12 +178,114 @@ class ChromeTests(unittest.TestCase):
         with mock.patch.object(installer, 'DATA', data), mock.patch.object(chrome, 'configure'):
             installer.install_chrome(self.backup, source)
             self.assertIn('--launch /usr/bin/google-chrome %U', (target.parent / 'google-chrome.desktop').read_text())
-            self.assertIn('--launch-app /usr/bin/slack %U', target.read_text())
+            self.assertIn('--launch-slack /usr/bin/slack %U', target.read_text())
             self.assertEqual((self.backup / target.relative_to(target.anchor)).read_text(), 'old Slack launcher\n')
             stamp = target.stat().st_mtime_ns
             installer.install_chrome(self.home / 'unchanged', source)
             self.assertEqual(target.stat().st_mtime_ns, stamp)
             self.assertFalse((self.home / 'unchanged').exists())
+
+    def slack_profile(self, data=None):
+        path = self.home / '.config/Slack/storage/root-state.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data if data is not None else {
+            'settings': {'systemThemeSyncEnabled': False, 'userTheme': 'light',
+                         'userChoices': {'systemThemeSyncEnabled': False, 'zoomLevel': 2},
+                         'slackDefaults': {'systemThemeSyncEnabled': False},
+                         'itPolicy': {'useHwAcceleration': False}},
+            'workspaces': {'fixture': {'keep': 'workspace data'}},
+            'webapp': {'teams': {'fixture': {'theme': {'color': '#123456'}}}},
+            '_persist': {'version': 1, 'rehydrated': True},
+        }))
+        return path
+
+    def test_slack_system_mode_preserves_all_other_data_and_private_backup(self):
+        path = self.slack_profile()
+        original = path.read_bytes()
+        self.assertTrue(chrome.configure_slack(backup_root=self.backup))
+        expected = json.loads(original)
+        expected['settings']['systemThemeSyncEnabled'] = True
+        expected['settings']['userChoices']['systemThemeSyncEnabled'] = True
+        self.assertEqual(json.loads(path.read_text()), expected)
+        self.assertEqual((self.backup / path.name).read_bytes(), original)
+        self.assertEqual((self.backup / path.name).stat().st_mode & 0o777, 0o600)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        stamp = path.stat().st_mtime_ns
+        self.assertFalse(chrome.configure_slack(backup_root=self.home / 'again'))
+        self.assertEqual(path.stat().st_mtime_ns, stamp)
+        self.assertFalse((self.home / 'again').exists())
+
+    def test_slack_first_launch_and_old_settings_without_user_choices(self):
+        root = self.home / '.config/Slack'
+        self.assertTrue(chrome.configure_slack())
+        path = root / 'storage/root-state.json'
+        self.assertEqual(json.loads(path.read_text()), {'settings': {
+            'systemThemeSyncEnabled': True, 'userChoices': {'systemThemeSyncEnabled': True}}})
+        path.write_text(json.dumps({'settings': {'userTheme': 'dark', 'zoomLevel': 1}}))
+        self.assertTrue(chrome.configure_slack(backup_root=self.backup))
+        settings = json.loads(path.read_text())['settings']
+        self.assertEqual(settings['userTheme'], 'dark')
+        self.assertEqual(settings['zoomLevel'], 1)
+        self.assertTrue(settings['userChoices']['systemThemeSyncEnabled'])
+
+    def test_slack_open_stale_or_foreign_profile_locks_are_preserved(self):
+        path = self.slack_profile()
+        original = path.read_bytes()
+        for name in ['SingletonLock', 'SingletonSocket']:
+            lock = path.parent.parent / name
+            lock.symlink_to(self.home / 'missing-or-foreign-lock')
+            self.assertFalse(chrome.configure_slack(backup_root=self.backup))
+            self.assertEqual(path.read_bytes(), original)
+            lock.unlink()
+        self.assertFalse(self.backup.exists())
+
+    def test_slack_concurrent_write_or_start_is_not_overwritten(self):
+        path = self.slack_profile()
+        original = path.read_bytes()
+        real_dump = json.dump
+        def changed(*args, **kwargs):
+            real_dump(*args, **kwargs)
+            path.write_text('{"changed-by-slack":true}')
+        with mock.patch.object(chrome.json, 'dump', side_effect=changed):
+            self.assertFalse(chrome.configure_slack(backup_root=self.backup))
+        self.assertEqual(path.read_text(), '{"changed-by-slack":true}')
+        path.write_bytes(original)
+        with mock.patch.object(chrome, 'busy', side_effect=[False, False, True]):
+            self.assertFalse(chrome.configure_slack(backup_root=self.backup))
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse(self.backup.exists())
+        self.assertEqual(list(path.parent.glob('.rice-slack-*')), [])
+
+    def test_slack_bad_json_schema_symlink_and_policy_are_preserved(self):
+        path = self.slack_profile()
+        for content in ['{bad json', '[]', '{"settings":[]}', '{"settings":{"userChoices":[]}}',
+                        '{"settings":{"itPolicy":{"systemThemeSyncEnabled":false}}}']:
+            path.write_text(content)
+            self.assertFalse(chrome.configure_slack(backup_root=self.backup))
+            self.assertEqual(path.read_text(), content)
+        outside = self.home / 'outside-slack-state'
+        path.rename(outside)
+        path.symlink_to(outside)
+        self.assertFalse(chrome.configure_slack(backup_root=self.backup))
+        self.assertTrue(path.is_symlink())
+        self.assertFalse(self.backup.exists())
+
+    def test_slack_launch_configures_only_slack_before_starting(self):
+        argv = ['helper', '--launch-slack', '/usr/bin/slack', 'slack://open?team=fixture']
+        events = []
+        with mock.patch.object(sys, 'argv', argv), \
+             mock.patch.object(chrome, 'configure') as configure_chrome, \
+             mock.patch.object(chrome, 'configure_slack', side_effect=lambda: events.append('slack')), \
+             mock.patch.object(chrome.os, 'execv', side_effect=lambda *args: events.append(args)):
+            chrome.main()
+        configure_chrome.assert_not_called()
+        self.assertEqual(events, ['slack', (argv[2], [argv[2], '--ozone-platform=x11', argv[3]])])
+        argv.insert(3, '--user-data-dir=/tmp/isolated-slack')
+        with mock.patch.object(sys, 'argv', argv), mock.patch.object(chrome, 'configure_slack') as configure, \
+             mock.patch.object(chrome.os, 'execv') as launch:
+            chrome.main()
+        configure.assert_not_called()
+        launch.assert_called_once_with(argv[2], argv[2:])
 
     def test_desktop_entry_launches_with_special_paths_and_preserves_actions(self):
         helper = self.home / 'helper.py'

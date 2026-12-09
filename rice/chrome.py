@@ -107,6 +107,69 @@ def configure(root=None, backup_root=None):
                 print(f'Sikkerhetskopi: {backup_root}')
 
 
+def configure_slack(root=None, backup_root=None):
+    """Set Slack's own System colour mode before it opens its persisted state."""
+    root = root or Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'Slack'
+    path = root / 'storage/root-state.json'
+    if busy(root):
+        print('Slack er åpen eller har en profillås. System-modus aktiveres ved neste fulle '
+              'oppstart fra docken/appmenyen.', file=sys.stderr)
+        return False
+    if any(item.is_symlink() for item in (root, path.parent, path)):
+        print('Slack: symlenket profil hoppes over.', file=sys.stderr)
+        return False
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / '.whitesur-rice.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        if busy(root):
+            return False
+        pending = None
+        try:
+            original = path.read_bytes() if path.exists() else None
+            data = json.loads(original) if original is not None else {}
+            settings = data.setdefault('settings', {})
+            choices = settings.setdefault('userChoices', {})
+            policy = settings.get('itPolicy', {})
+            if policy.get('systemThemeSyncEnabled') is False:
+                print('Slack: system-modus er slått av i administrert policy; beholder denne.', file=sys.stderr)
+                return False
+            if settings.get('systemThemeSyncEnabled') is True and choices.get('systemThemeSyncEnabled') is True:
+                return False
+            settings['systemThemeSyncEnabled'] = True
+            choices['systemThemeSyncEnabled'] = True
+            path.parent.mkdir(parents=True, exist_ok=True)
+            descriptor, name = tempfile.mkstemp(prefix='.rice-slack-', dir=path.parent)
+            pending = Path(name)
+            with os.fdopen(descriptor, 'w') as stream:
+                json.dump(data, stream, ensure_ascii=False, separators=(',', ':'))
+                stream.flush()
+                os.fsync(stream.fileno())
+            if busy(root) or (path.read_bytes() if path.exists() else None) != original:
+                print('Slack-profilen ble åpnet eller endret; prøver ved neste oppstart.', file=sys.stderr)
+                return False
+            if original is not None:
+                if backup_root is None:
+                    state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+                    backup_root = state / 'whitesur-rice/backups' / (
+                        'slack-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + f'-{os.getpid()}')
+                backup_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with (backup_root / path.name).open('xb') as saved:
+                    os.chmod(saved.name, 0o600)
+                    saved.write(original)
+            pending.replace(path)
+            print('Slack: Color Mode → System er aktivert.')
+            return True
+        except (OSError, ValueError, TypeError, AttributeError) as error:
+            print(f'Slack: kunne ikke konfigurere system-modus: {error}', file=sys.stderr)
+            return False
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
+
+
 def desktop_entry(source, helper, mode='--launch'):
     # Desktop Exec quoting has two layers: string escaping, then argv parsing.
     # Preserve all original arguments, URL placeholders and desktop actions.
@@ -145,19 +208,22 @@ def frame_arguments(arguments):
 def main():
     arguments = sys.argv[1:]
     mode = arguments[0] if arguments else None
-    launch = mode in ('--launch', '--launch-app')
+    launch = mode in ('--launch', '--launch-app', '--launch-slack')
     if launch:
         arguments = arguments[1:]
         if not arguments:
             raise SystemExit('Mangler programmet som skal startes.')
     elif arguments:
-        raise SystemExit('Bruk: whitesur-rice-chrome.py [--launch|--launch-app PROGRAM [ARGUMENT ...]]')
+        raise SystemExit('Bruk: whitesur-rice-chrome.py [--launch|--launch-slack|--launch-app PROGRAM [ARGUMENT ...]]')
     # A caller's isolated browser/automation profile is outside this setup.
     custom_profile = launch and any(arg == '--user-data-dir' or arg.startswith('--user-data-dir=')
                                     for arg in arguments[1:])
     try:
-        if mode != '--launch-app' and not custom_profile:
-            configure()
+        if not custom_profile:
+            if mode == '--launch-slack':
+                configure_slack()
+            elif mode != '--launch-app':
+                configure()
     except OSError as error:
         print(f'Chrome-tema kunne ikke oppdateres: {error}', file=sys.stderr)
     if launch:
