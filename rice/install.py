@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
+from gi.repository import Gio, GLib
+
 import chrome
 import gdm
 
@@ -16,6 +18,8 @@ REPO = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+DOCK_SCHEMA = 'org.gnome.shell.extensions.dash-to-dock'
+DOCK_PATH = '/org/gnome/shell/extensions/dash-to-dock/'
 
 
 def backup(path, root):
@@ -71,6 +75,35 @@ def css_import(source, target, root):
     pending.unlink(missing_ok=True)
     pending.write_text(desired)
     pending.replace(target)
+
+
+def backup_dconf(branch, root):
+    destination = root / 'gnome' / (branch.rstrip('/').split('/')[-1] + '.dconf')
+    if not destination.exists():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(subprocess.check_output(['dconf', 'dump', branch]))
+
+
+def install_dock(root):
+    desired = {
+        'preferred-monitor-by-connector': GLib.Variant('s', 'primary'),
+        'preferred-monitor': GLib.Variant('i', -2),
+    }
+    schemas = Gio.SettingsSchemaSource.get_default()
+    schema = schemas.lookup(DOCK_SCHEMA, True) if schemas else None
+    if schema is None or any(not schema.has_key(key) for key in desired):
+        return
+    settings = Gio.Settings.new_full(schema, None, None)
+    changes = [(key, value) for key, value in desired.items() if not settings.get_value(key).equal(value)]
+    if not changes:
+        return
+    backup_dconf(DOCK_PATH, root)
+    settings.delay()
+    if not all(settings.set_value(key, value) for key, value in changes):
+        settings.revert()
+        raise RuntimeError('GNOME tillater ikke å endre dockens skjermvalg.')
+    settings.apply()
+    Gio.Settings.sync()
 
 
 def install_chrome(root):
@@ -148,9 +181,7 @@ def install(build, root):
                 raise RuntimeError(f'Mangler bakgrunn: {source}')
             item.text = str(DATA / 'backgrounds/whitesur-rice' / source.name)
     for branch in ('/org/gnome/desktop/interface/', '/org/gnome/desktop/background/'):
-        destination = root / 'gnome' / (branch.rstrip('/').split('/')[-1] + '.dconf')
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(subprocess.check_output(['dconf', 'dump', branch]))
+        backup_dconf(branch, root)
     for variant in ('Light', 'Dark'):
         name = f'WhiteSur-Rice-{variant}'
         replace(build / 'themes' / name, DATA / 'themes' / name, root)
@@ -184,6 +215,7 @@ def install(build, root):
     subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
     subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
     subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
+    install_dock(root)
     install_chrome(root)
 
 
@@ -212,6 +244,7 @@ def main():
             and all(path.is_file() for path in required):
         subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
         subprocess.run(['systemctl', '--user', 'enable', '--now', 'whitesur-rice-theme.service'], check=True)
+        install_dock(root)
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
         install_boot()

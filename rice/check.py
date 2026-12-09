@@ -47,6 +47,14 @@ def worker():
     set_value(interface, 'icon-theme', 'Keep-my-icons')
     set_value(interface, 'color-scheme', 'prefer-dark')
     set_value(background, 'picture-uri', 'file:///old/Mojave-nord-light.png')
+    dock = installer.DOCK_SCHEMA
+    dock_keys = subprocess.run(['gsettings', 'list-keys', dock], capture_output=True, text=True)
+    has_dock = {'preferred-monitor-by-connector', 'preferred-monitor', 'dash-max-icon-size'}.issubset(
+        dock_keys.stdout.split())
+    if has_dock:
+        set_value(dock, 'preferred-monitor-by-connector', 'eDP-1')
+        set_value(dock, 'preferred-monitor', '0')
+        set_value(dock, 'dash-max-icon-size', '56')
     real_run = subprocess.run
     def run(command, **kwargs):
         if command[0] == 'systemctl':
@@ -69,6 +77,15 @@ def worker():
     assert get_value(interface, 'gtk-theme') == 'WhiteSur-Rice-Dark'
     assert 'Mojave-nord-dark.png' in get_value(background, 'picture-uri-dark')
     assert 'Mojave-nord-light.png' in get_value(background, 'picture-uri')
+    if has_dock:
+        assert get_value(dock, 'preferred-monitor-by-connector') == 'primary'
+        assert get_value(dock, 'preferred-monitor') == -2
+        assert get_value(dock, 'dash-max-icon-size') == 56
+        saved_dock = (backup / 'gnome/dash-to-dock.dconf').read_text()
+        assert "preferred-monitor-by-connector='eDP-1'" in saved_dock
+        assert 'preferred-monitor=0' in saved_dock
+        installer.install_dock(Path.home() / 'dock-rerun')
+        assert not (Path.home() / 'dock-rerun').exists()
     for node in ET.parse(installer.DATA / 'gnome-background-properties/whitesur-rice.xml').iter():
         if node.tag in ('filename', 'filename-dark'):
             assert Path(node.text).is_file()

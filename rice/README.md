@@ -1,6 +1,6 @@
 # WhiteSur Rice
 
-Dette er Ubuntu Rice-oppsettet for Ubuntu 24.04 og GNOME 46. Grenen `main` eier GTK 3-/GTK 4-temaene, installasjonen, automatisk lys/mørk-bytte og bakgrunnsparene. Ikoner, pekere og dock endres ikke av dette repoets installasjon.
+Dette er Ubuntu Rice-oppsettet for Ubuntu 24.04 og GNOME 46. Grenen `main` eier GTK 3-/GTK 4-temaene, installasjonen, automatisk lys/mørk-bytte, bakgrunnsparene og skjermvalget for docken.
 
 ## Installer eller oppdater
 
@@ -23,6 +23,10 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 `whitesur-rice-theme.service` følger GNOMEs utseendevalg og velger `WhiteSur-Rice-Light` eller `WhiteSur-Rice-Dark`. GTK 4-overstyringen importerer CSS via absolutt fil-URI, slik at temabildene finnes også når hjemmemappen inneholder mellomrom. Noen åpne GTK 4-/libadwaita-apper må startes på nytt for å lese ny CSS. Flatpak-apper med egen sandkasse er ikke konfigurert av denne installasjonen.
 
 WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises som egne valg i GNOME. Velg motiv én gang, så følger lys og mørk variant GNOMEs utseendevalg. Installasjonen beholder valgt motiv.
+
+## Dock
+
+Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.
 
 ## Google Chrome
 
