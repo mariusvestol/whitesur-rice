@@ -24,6 +24,8 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 
 WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises som egne valg i GNOME. Velg motiv én gang, så følger lys og mørk variant GNOMEs utseendevalg. Installasjonen beholder valgt motiv.
 
+Nordbuer og Kobberspor har også egne **32:9**-valg under **Settings → Appearance**, med tynnere former og bilder på 5120 × 1440 piksler.
+
 ## Dock
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.

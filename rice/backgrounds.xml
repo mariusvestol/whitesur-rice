@@ -20,9 +20,21 @@
     <options>zoom</options>
   </wallpaper>
   <wallpaper deleted="false">
+    <name>WhiteSur Rice · Nordbuer 32:9</name>
+    <filename>../backgrounds/whitesur-rice/Nordbuer-ultrawide-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Nordbuer-ultrawide-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
     <name>WhiteSur Rice · Kobberspor</name>
     <filename>../backgrounds/whitesur-rice/Kobberspor-light.png</filename>
     <filename-dark>../backgrounds/whitesur-rice/Kobberspor-dark.png</filename-dark>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>WhiteSur Rice · Kobberspor 32:9</name>
+    <filename>../backgrounds/whitesur-rice/Kobberspor-ultrawide-light.png</filename>
+    <filename-dark>../backgrounds/whitesur-rice/Kobberspor-ultrawide-dark.png</filename-dark>
     <options>zoom</options>
   </wallpaper>
   <wallpaper deleted="false">
