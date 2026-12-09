@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
+import chrome
+
 REPO = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
@@ -70,6 +72,28 @@ def css_import(source, target, root):
     pending.replace(target)
 
 
+def install_chrome(root):
+    helper = Path.home() / '.local/bin/whitesur-rice-chrome.py'
+    replace(REPO / 'rice/chrome.py', helper, root)
+    source = Path('/usr/share/applications/google-chrome.desktop')
+    if not source.is_file():
+        return
+    destination = DATA / 'applications/google-chrome.desktop'
+    desired = chrome.desktop_entry(source.read_text(), helper)
+    if not destination.is_file() or destination.is_symlink() or destination.read_text() != desired:
+        ensure_directory(destination.parent, root)
+        backup(destination, root)
+        pending = destination.with_name('.rice-google-chrome.desktop')
+        pending.unlink(missing_ok=True)
+        pending.write_text(desired)
+        pending.replace(destination)
+        if shutil.which('update-desktop-database'):
+            subprocess.run(['update-desktop-database', str(destination.parent)], check=True)
+    # Never modify open browser profiles. The desktop launcher retries before
+    # the next full startup, preserving URLs, incognito and the dock identity.
+    chrome.configure()
+
+
 def install(build, root):
     # Validate the complete build before replacing anything on the desktop.
     for variant in ('Light', 'Dark'):
@@ -122,6 +146,7 @@ def install(build, root):
     subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
     subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
     subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
+    install_chrome(root)
 
 
 def main():
@@ -135,6 +160,7 @@ def main():
     revision = subprocess.check_output(['git', '-C', str(REPO), 'rev-parse', 'HEAD'], text=True)
     clean = not subprocess.check_output(['git', '-C', str(REPO), 'status', '--porcelain'], text=True).strip()
     marker = STATE / 'whitesur-rice/revision'
+    root = STATE / 'whitesur-rice/backups' / (datetime.now().strftime('%Y%m%d-%H%M%S') + f'-{os.getpid()}')
     required = [DATA / f'themes/WhiteSur-Rice-{v}/gtk-{g}/gtk.css'
                 for v in ('Light', 'Dark') for g in ('3.0', '4.0')]
     required += [DATA / f'backgrounds/whitesur-rice/{name}-nord-{mode}.png'
@@ -147,6 +173,8 @@ def main():
             and all(path.is_file() for path in required):
         subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
         subprocess.run(['systemctl', '--user', 'enable', '--now', 'whitesur-rice-theme.service'], check=True)
+        # Chrome may have been installed/upgraded since the theme was built.
+        install_chrome(root)
         print('Siste WhiteSur Rice-revisjon er allerede installert.')
         return
     build = args.build
@@ -160,7 +188,6 @@ def main():
         if len(created) != 1:
             raise RuntimeError('Forventet nøyaktig ett nytt forhåndsbygg.')
         build = created.pop() / 'share'
-    root = STATE / 'whitesur-rice/backups' / (datetime.now().strftime('%Y%m%d-%H%M%S') + f'-{os.getpid()}')
     install(build.resolve(), root)
     # Never treat an uncommitted development build as the published revision.
     marker.write_text(revision if clean else revision.strip() + '-dirty\n')

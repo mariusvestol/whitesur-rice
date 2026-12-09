@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Check browser integration with disposable profiles; never open the user's Chrome."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import chrome
+
+
+class ChromeTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='rice-chrome-')
+        self.addCleanup(self.temporary.cleanup)
+        self.home = Path(self.temporary.name) / "user's home $test %space"
+        self.home.mkdir()
+        self.environment = mock.patch.dict(os.environ, {
+            'HOME': str(self.home), 'XDG_CONFIG_HOME': str(self.home / '.config'),
+            'XDG_DATA_HOME': str(self.home / '.local/share'),
+            'XDG_STATE_HOME': str(self.home / '.local/state'),
+            'CHROME_CONFIG_HOME': '', 'CHROME_USER_DATA_DIR': '',
+        })
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        self.root = chrome.user_data_dir()
+        self.backup = self.home / 'backups'
+        self.output = io.StringIO()
+        for redirect in (contextlib.redirect_stdout(self.output), contextlib.redirect_stderr(self.output)):
+            redirect.__enter__()
+            self.addCleanup(redirect.__exit__, None, None, None)
+
+    def profile(self, name='Default', data=None):
+        path = self.root / name / 'Preferences'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data if data is not None else {
+            'extensions': {'theme': {'id': 'user_color_theme_id', 'system_theme': 0},
+                           'settings': {'keep-extension': {'enabled': True}}},
+            'browser': {'theme': {'user_color2': -806210, 'is_grayscale2': True,
+                                  'color_scheme2': 2, 'color_scheme': 2}, 'other': 'keep'},
+            'session': {'restore_on_startup': 1}, 'keep': ['unrelated', 42],
+        }))
+        return path
+
+    def test_profiles_preserve_unrelated_data_and_private_backup(self):
+        for name in ('Default', 'Profile 2'):
+            path = self.profile(name)
+            original = path.read_bytes()
+            before = json.loads(original)
+            chrome.configure(self.root, self.backup)
+            after = json.loads(path.read_bytes())
+            self.assertEqual(after['extensions']['theme'], {'id': '', 'system_theme': 1})
+            self.assertFalse(after['browser']['custom_chrome_frame'])
+            self.assertEqual(after['browser']['theme']['color_scheme2'], 0)
+            self.assertEqual(after['browser']['theme']['color_scheme'], 0)
+            for key in ('keep', 'session'):
+                self.assertEqual(after[key], before[key])
+            self.assertEqual(after['extensions']['settings'], before['extensions']['settings'])
+            self.assertEqual(after['browser']['other'], 'keep')
+            saved = self.backup / name / 'Preferences'
+            self.assertEqual(saved.read_bytes(), original)
+            self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+
+    def test_repeated_setup_does_not_rewrite_or_backup(self):
+        path = self.profile()
+        chrome.configure(self.root, self.backup)
+        before = path.stat().st_mtime_ns
+        chrome.configure(self.root, self.home / 'second-backup')
+        self.assertEqual(before, path.stat().st_mtime_ns)
+        self.assertFalse((self.home / 'second-backup').exists())
+
+    def test_first_start_seeds_default_profile(self):
+        chrome.configure(self.root, self.backup)
+        path = self.root / 'Default/Preferences'
+        self.assertEqual(json.loads(path.read_text())['extensions']['theme']['system_theme'], 1)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(self.backup.exists())
+
+    def test_live_or_stale_lock_leaves_all_profiles_untouched(self):
+        path = self.profile()
+        original = path.read_bytes()
+        for name in ('SingletonLock', 'SingletonSocket'):
+            lock = self.root / name
+            lock.symlink_to('nonexistent-target')
+            chrome.configure(self.root, self.backup)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertFalse(self.backup.exists())
+            lock.unlink()
+
+    def test_browser_starting_during_update_defers_write(self):
+        path = self.profile()
+        original = path.read_bytes()
+        with mock.patch.object(chrome, 'busy', side_effect=[False, False, True]):
+            chrome.configure(self.root, self.backup)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse(self.backup.exists())
+        self.assertEqual(list(path.parent.glob('.rice-preferences-*')), [])
+
+    def test_corrupt_or_unexpected_profile_does_not_block_other_profiles(self):
+        broken = self.profile()
+        broken.write_text('{broken json')
+        strange = self.profile('Profile 2', {'browser': 'not a dictionary'})
+        original = strange.read_bytes()
+        good = self.profile('Profile 3')
+        chrome.configure(self.root, self.backup)
+        self.assertEqual(broken.read_text(), '{broken json')
+        self.assertEqual(strange.read_bytes(), original)
+        self.assertEqual(json.loads(good.read_text())['extensions']['theme']['system_theme'], 1)
+
+    def test_symlink_preferences_and_guest_profiles_are_preserved(self):
+        path = self.profile()
+        outside = self.home / 'outside'
+        path.rename(outside)
+        original = outside.read_bytes()
+        path.symlink_to(outside)
+        guest = self.profile('Guest Profile')
+        guest_before = guest.read_bytes()
+        chrome.configure(self.root, self.backup)
+        self.assertEqual(outside.read_bytes(), original)
+        self.assertTrue(path.is_symlink())
+        self.assertEqual(guest.read_bytes(), guest_before)
+
+    def test_launch_preserves_arguments_and_skips_custom_user_data_dir(self):
+        argv = ['helper', '--launch', '/usr/bin/google-chrome-stable', '--incognito',
+                '--user-data-dir=/tmp/custom profile', 'https://example.com/a?b=x&c=y']
+        with mock.patch.object(sys, 'argv', argv), mock.patch.object(chrome.os, 'execv') as launch, \
+                mock.patch.object(chrome, 'configure') as configure:
+            chrome.main()
+        configure.assert_not_called()
+        launch.assert_called_once_with(argv[2], argv[2:])
+
+    def test_default_launch_configures_then_executes_chrome(self):
+        argv = ['helper', '--launch', '/usr/bin/google-chrome-stable', '--incognito', 'https://example.com']
+        events = []
+        with mock.patch.object(sys, 'argv', argv), \
+                mock.patch.object(chrome, 'configure', side_effect=lambda: events.append('configure')), \
+                mock.patch.object(chrome.os, 'execv', side_effect=lambda *args: events.append(args)):
+            chrome.main()
+        self.assertEqual(events, ['configure', (argv[2], argv[2:])])
+
+    def test_desktop_entry_launches_with_special_paths_and_preserves_actions(self):
+        helper = self.home / 'helper.py'
+        log = self.home / 'argv.json'
+        helper.write_text('import json, os, sys\nfrom pathlib import Path\n'
+                          "Path(os.environ['RICE_TEST_ARGV']).write_text(json.dumps(sys.argv[1:]))\n")
+        original = ('[Desktop Entry]\nType=Application\nName=Chrome fixture\n'
+                    'Exec=/usr/bin/google-chrome-stable %U\nStartupWMClass=google-chrome\n'
+                    'Actions=incognito;\n[Desktop Action incognito]\nName=Incognito\n'
+                    'Exec=/usr/bin/google-chrome-stable --incognito\n')
+        desktop = self.home / 'google-chrome.desktop'
+        desktop.write_text(chrome.desktop_entry(original, helper))
+        subprocess.run(['desktop-file-validate', str(desktop)], check=True)
+        # Use the real GLib desktop parser instead of shell approximations of
+        # Exec quoting. No actual browser or user's D-Bus session is involved.
+        code = '''
+import json, os, sys, time
+from pathlib import Path
+from gi.repository import Gio
+desktop = Gio.DesktopAppInfo.new_from_filename(sys.argv[1])
+assert desktop.get_startup_wm_class() == 'google-chrome'
+desktop.launch_uris(['https://example.com/a?b=x&c=y'], None)
+log = Path(os.environ['RICE_TEST_ARGV'])
+for _ in range(100):
+    if log.exists(): break
+    time.sleep(.02)
+assert json.loads(log.read_text()) == ['--launch', '/usr/bin/google-chrome-stable', 'https://example.com/a?b=x&c=y']
+log.unlink()
+desktop.launch_action('incognito', None)
+for _ in range(100):
+    if log.exists(): break
+    time.sleep(.02)
+assert json.loads(log.read_text()) == ['--launch', '/usr/bin/google-chrome-stable', '--incognito']
+'''
+        subprocess.run(['dbus-run-session', '--', '/usr/bin/python3', '-c', code, str(desktop)],
+                       env={**os.environ, 'RICE_TEST_ARGV': str(log)}, check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+if __name__ == '__main__':
+    unittest.main()

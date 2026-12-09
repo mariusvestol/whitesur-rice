@@ -24,6 +24,22 @@ Eldre dotfiles-installasjoner på `ubuntu-rice` flyttes automatisk til `main` et
 
 WhiteSur Nord og Mojave Nord vises som to valg i GNOME. Velg motiv én gang: hver oppføring peker på både lys og mørk bildefil. Installasjonen beholder valgt Nord-motiv og lar andre egendefinerte bakgrunner stå.
 
+## Google Chrome
+
+Chrome settes automatisk til GTK-tema, systemets lys/mørk-modus og GNOMEs tittellinje med vindusknappene over fanene. Dermed bruker Chrome det aktive WhiteSur Rice-temaet. Dette gjelder den vanlige Google Chrome deb-installasjonen og profilene `Default` og `Profile *`.
+
+Hvis Chrome er åpen under oppdateringen, avslutt Chrome helt via menyen **Avslutt**, og åpne den fra docken eller appmenyen. Profilfiler endres bare når Chrome ikke har en profillås. En lokal `google-chrome.desktop` bruker en hjelper før oppstart; samme app-ID, lenkeåpning og inkognito bevares. Nye profiler som opprettes inne i Chrome, konfigureres ved neste fulle oppstart. Egne `--user-data-dir`-profiler holdes utenfor.
+
+Utseendevalgene erstatter Chromes valgte profiltema. Andre profilinnstillinger bevares, og opprinnelig `Preferences` sikkerhetskopieres lokalt med private filrettigheter under `~/.local/state/whitesur-rice/backups/chrome-*/`. Disse filene skal ikke legges i Git. For oppstart direkte fra terminalen kan samme hjelper brukes:
+
+```bash
+python3 ~/.local/bin/whitesur-rice-chrome.py --launch /usr/bin/google-chrome-stable
+```
+
+Integrasjonen oppdateres også når temabyggingen hoppes over, slik at senere Chrome-installasjon og endrede system-snarveier blir fanget opp av `./update.sh --only rice`. Fjerning av `~/.local/share/applications/google-chrome.desktop` gjenoppretter systemets oppstarter; neste Rice-oppdatering installerer integrasjonen igjen.
+
+Preferansene følger Chromium-kildene for [GTK-systemtema](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/ui/color/system_theme.h), [profilinnstillinger](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/common/pref_names.h) og [systemets fargemodus](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/themes/theme_service_aura_linux.cc). Chrome administrert med en organisasjons temapolicy kan overstyre disse lokale valgene.
+
 ## Sikkerhetskopi
 
 Erstattede filer og GNOME-innstillinger ligger i `~/.local/state/whitesur-rice/backups/<tidspunkt>-<prosess>/` (eller `XDG_STATE_HOME`). Absolutte filstier bevares under backupmappen. Før manuell tilbakeføring, stopp temabytte med `systemctl --user disable --now whitesur-rice-theme.service`. Last tilbake `gnome/interface.dconf` til `/org/gnome/desktop/interface/` og `gnome/background.dconf` til `/org/gnome/desktop/background/` med `dconf load`, og kopier tilbake ønskede filer.
@@ -40,3 +56,4 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 
 `python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
+`python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
