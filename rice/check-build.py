@@ -82,6 +82,10 @@ done
                 named = (theme / 'gtk-4.2' / sheet).read_text()
                 self.assertIn(f'@import url("../gtk-4.0/{sheet}");', named)
                 self.assertIn(f'@define-color rice_frame_bg {color};', named)
+                gray = '0.808' if color == 'white' else '0.365'
+                self.assertIn(f'filter: brightness(0) invert({gray});', named)
+                for button in ('close', 'minimize', 'maximize'):
+                    self.assertIn(f'button.{button}:backdrop:not(:hover):not(:active)', named)
                 self.assertIn('@define-color rice_frame_fg silver;', named)
                 self.assertIn('@define-color rice_frame_backdrop gray;', named)
                 self.assertNotIn('rice_frame_bg', (theme / 'gtk-4.0' / sheet).read_text())

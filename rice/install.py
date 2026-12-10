@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 
 from gi.repository import Gio, GLib
@@ -65,16 +66,52 @@ def replace(source, target, root):
         shutil.copy2(source, target)
 
 
-def css_import(source, target, root):
-    desired = '/* Managed by WhiteSur Rice */\n' + f'@import url("{source.as_uri()}");\n'
-    if target.is_file() and not target.is_symlink() and target.read_text() == desired:
-        return
-    ensure_directory(target.parent, root)
-    backup(target, root)
-    pending = target.with_name('.rice-' + target.name)
-    pending.unlink(missing_ok=True)
-    pending.write_text(desired)
-    pending.replace(target)
+def install_live_theme(root):
+    # libadwaita switches between its two GTK resource paths in-process.
+    # Import by file URI so images resolve in the installed theme directory.
+    overlay = DATA / 'whitesur-rice/libadwaita'
+    ensure_directory(overlay, root)
+    for variant, filename in [('Light', 'gtk.css'), ('Dark', 'gtk-dark.css')]:
+        source = DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css'
+        target = overlay / filename
+        desired = f'@import url("{source.as_uri()}");\n'
+        if not target.is_symlink() and target.is_file() and target.read_text() == desired:
+            continue
+        backup(target, root)
+        with tempfile.NamedTemporaryFile(dir=overlay, mode='w', delete=False) as pending:
+            pending.write(desired)
+        os.replace(pending.name, target)
+    replace(REPO / 'rice/80-whitesur-rice.conf', CONFIG / 'environment.d/80-whitesur-rice.conf', root)
+    replace(REPO / 'rice/theme-sync.py', Path.home() / '.local/bin/whitesur-rice-theme.py', root)
+    replace(REPO / 'rice/whitesur-rice-theme.service', CONFIG / 'systemd/user/whitesur-rice-theme.service', root)
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+    # D-Bus can also start Settings directly during the current login.
+    setting = f'G_RESOURCE_OVERLAYS=/org/gtk/libgtk/theme/Adwaita-empty={overlay}'
+    manager = subprocess.check_output(['systemctl', '--user', 'show-environment'], text=True)
+    if setting in manager.splitlines() and not os.environ.get('G_RESOURCE_OVERLAYS'):
+        subprocess.run(['dbus-update-activation-environment', setting], check=True)
+    subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
+    subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
+    subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
+    # The old watcher could recreate the import until its process exited.
+    # Remove its prefix only, keeping any custom CSS appended to it.
+    for variant in ('Light', 'Dark'):
+        sheet = DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css'
+        prefix = f'/* Managed by WhiteSur Rice */\n@import url("{sheet.as_uri()}");\n'.encode()
+        for filename in ('gtk.css', 'gtk-dark.css'):
+            path = CONFIG / 'gtk-4.0' / filename
+            if path.is_symlink() or not path.is_file():
+                continue
+            content = path.read_bytes()
+            if content.startswith(prefix):
+                backup(path, root)
+                if content == prefix:
+                    path.unlink()
+                else:
+                    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as pending:
+                        pending.write(content[len(prefix):])
+                    shutil.copymode(path, pending.name)
+                    os.replace(pending.name, path)
 
 
 def backup_dconf(branch, root):
@@ -208,18 +245,7 @@ def install(build, root):
     ensure_directory(destination.parent, root)
     backup(destination, root)
     catalog.write(destination, encoding='utf-8', xml_declaration=True)
-    dark = DATA / 'themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css'
-    # Import by absolute URI so GTK resolves each theme's images from its own directory.
-    # The import switches with the appearance; GTK 4 apps may need reopening.
-    interface = 'org.gnome.desktop.interface'
-    mode = ast.literal_eval(subprocess.check_output(['gsettings', 'get', interface, 'color-scheme'], text=True).strip())
-    variant = 'Dark' if mode == 'prefer-dark' else 'Light'
-    active = DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css'
-    css_import(active, CONFIG / 'gtk-4.0/gtk.css', root)
-    css_import(dark, CONFIG / 'gtk-4.0/gtk-dark.css', root)
-    replace(REPO / 'rice/theme-sync.py', Path.home() / '.local/bin/whitesur-rice-theme.py', root)
-    replace(REPO / 'rice/whitesur-rice-theme.service', CONFIG / 'systemd/user/whitesur-rice-theme.service', root)
-    subprocess.run(['python3', str(Path.home() / '.local/bin/whitesur-rice-theme.py')], check=True)
+    install_live_theme(root)
     # Migrate the old Nord paths without changing the selected motif or replacing a custom background.
     background = 'org.gnome.desktop.background'
     previous = ast.literal_eval(subprocess.check_output(['gsettings', 'get', background, 'picture-uri'], text=True).strip())
@@ -230,9 +256,6 @@ def install(build, root):
         for key, mode in [('picture-uri', 'light'), ('picture-uri-dark', 'dark')]:
             uri = (DATA / f'backgrounds/whitesur-rice/{motif}-nord-{mode}.png').as_uri()
             subprocess.run(['gsettings', 'set', background, key, uri], check=True)
-    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
-    subprocess.run(['systemctl', '--user', 'enable', 'whitesur-rice-theme.service'], check=True)
-    subprocess.run(['systemctl', '--user', 'restart', 'whitesur-rice-theme.service'], check=True)
     install_dock(root)
     install_window_controls(root)
     install_chrome(root)
@@ -255,7 +278,8 @@ def main():
     required += [DATA / f'themes/WhiteSur-Rice-{v}/gtk-4.2/gtk-dark.css' for v in ('Light', 'Dark')]
     required += [DATA / f'backgrounds/whitesur-rice/{name}-nord-{mode}.png'
                  for name in ('WhiteSur', 'Mojave') for mode in ('light', 'dark')]
-    required += [CONFIG / 'gtk-4.0/gtk.css', CONFIG / 'gtk-4.0/gtk-dark.css',
+    required += [DATA / 'whitesur-rice/libadwaita' / sheet for sheet in ('gtk.css', 'gtk-dark.css')]
+    required += [CONFIG / 'environment.d/80-whitesur-rice.conf',
                  DATA / 'themes/WhiteSur-Rice-Dark/gnome-shell/gnome-shell.css',
                  CONFIG / 'systemd/user/whitesur-rice-theme.service',
                  Path.home() / '.local/bin/whitesur-rice-theme.py',

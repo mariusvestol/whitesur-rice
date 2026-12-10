@@ -77,15 +77,19 @@ for variant in Light Dark; do
   test -s "$theme_dir/gtk-4.0/gtk.css"
   sed -i '/^IconTheme=/d; /^CursorTheme=/d' "$theme_dir/index.theme"
 
-  # GTK 4.2+ loads this named theme again on appearance changes. Rice's
-  # per-user libadwaita override imports gtk-4.0 directly and is cached.
-  # Paint Mutter's windowhandle, a child untouched by the cached headerbar rule.
+  # Named styles reload on a theme change, including in a running Mutter
+  # frame process that still holds an older Rice user stylesheet.
   mkdir -p -- "$theme_dir/gtk-4.2"
   for sheet in "$theme_dir/gtk-4.0/gtk.css" "$theme_dir/gtk-4.0/gtk-dark.css"; do
     [[ -f "$sheet" ]] || continue
     {
       printf '@import url("../gtk-4.0/%s");\n' "${sheet##*/}"
       sed -nE 's/^@define-color headerbar_(bg|fg|backdrop)_color /@define-color rice_frame_\1 /p' "$sheet"
+      # Apply to the actual sheet: the light theme also ships gtk-dark.css.
+      backdrop_gray=0.808  # WhiteSur light button, #cecece
+      if [[ "$variant" == Dark || "${sheet##*/}" == gtk-dark.css ]]; then
+        backdrop_gray=0.365  # WhiteSur dark button, #5d5d5d
+      fi
       cat <<'CSS'
 .default-decoration > headerbar.default-decoration > windowhandle {
   background-color: @rice_frame_bg;
@@ -96,6 +100,13 @@ for variant in Light Dark; do
 .default-decoration > headerbar.default-decoration > windowhandle:backdrop {
   background-color: @rice_frame_backdrop;
   color: mix(@rice_frame_fg, @rice_frame_backdrop, 0.3);
+}
+CSS
+      cat <<CSS
+headerbar.default-decoration windowcontrols button.close:backdrop:not(:hover):not(:active),
+headerbar.default-decoration windowcontrols button.minimize:backdrop:not(:hover):not(:active),
+headerbar.default-decoration windowcontrols button.maximize:backdrop:not(:hover):not(:active) {
+  filter: brightness(0) invert($backdrop_gray);
 }
 CSS
     } > "$theme_dir/gtk-4.2/${sheet##*/}"

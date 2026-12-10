@@ -37,7 +37,11 @@ def worker():
             (backgrounds / Path(wallpaper.findtext(key)).name).write_bytes(b'fixture')
     gtk = installer.CONFIG / 'gtk-4.0/gtk.css'
     gtk.parent.mkdir(parents=True)
-    gtk.write_text('/* user override */\n')
+    dark_css = gtk.with_name('gtk-dark.css')
+    old_import = ('/* Managed by WhiteSur Rice */\n@import url("' +
+                  (installer.DATA / 'themes/WhiteSur-Rice-Dark/gtk-4.0/gtk.css').as_uri() + '");\n')
+    for path in (gtk, dark_css):
+        path.write_text(old_import)
     interface = 'org.gnome.desktop.interface'
     background = 'org.gnome.desktop.background'
     def set_value(schema, key, value):
@@ -60,7 +64,9 @@ def worker():
     real_run = subprocess.run
     def run(command, **kwargs):
         if command[0] == 'systemctl':
-            return subprocess.CompletedProcess(command, 0)
+            return subprocess.CompletedProcess(command, 0, stdout=(
+                'G_RESOURCE_OVERLAYS=/org/gtk/libgtk/theme/Adwaita-empty=' +
+                str(installer.DATA / 'whitesur-rice/libadwaita') + '\n'))
         return real_run(command, **kwargs)
     backup = Path.home() / 'backup'
     # A previous setup may have installed the catalogue directory as a file or
@@ -73,7 +79,18 @@ def worker():
     assert catalog_dir.is_dir()
     saved_catalog = backup / catalog_dir.relative_to(catalog_dir.anchor)
     assert saved_catalog.read_text() == 'old background catalogue\n'
-    assert (backup / gtk.relative_to(gtk.anchor)).read_text() == '/* user override */\n'
+    for path in (gtk, dark_css):
+        assert (backup / path.relative_to(path.anchor)).read_text() == old_import
+        assert not path.exists()
+    env_conf = installer.CONFIG / 'environment.d/80-whitesur-rice.conf'
+    assert 'G_RESOURCE_OVERLAYS=' in env_conf.read_text()
+    for variant, sheet in [('Light', 'gtk.css'), ('Dark', 'gtk-dark.css')]:
+        source = installer.DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css'
+        wrapper = installer.DATA / 'whitesur-rice/libadwaita' / sheet
+        assert wrapper.read_text() == f'@import url("{source.as_uri()}");\n'
+    # Migration keeps rules appended to an old Rice import and leaves symlinks alone.
+    gtk.write_text(old_import + '/* my own CSS */\n')
+    dark_css.symlink_to(gtk)
     assert get_value(interface, 'icon-theme') == 'Keep-my-icons'
     assert get_value(interface, 'color-scheme') == 'prefer-dark'
     assert get_value(interface, 'gtk-theme') == 'WhiteSur-Rice-Dark'
@@ -135,8 +152,8 @@ def worker():
         set_value(interface, 'color-scheme', mode)
         sync.sync()
         assert get_value(interface, 'gtk-theme') == 'WhiteSur-Rice-' + variant
-        expected = (installer.DATA / f'themes/WhiteSur-Rice-{variant}/gtk-4.0/gtk.css').as_uri()
-        assert expected in gtk.read_text()
+        assert gtk.read_text() == '/* my own CSS */\n'
+        assert dark_css.is_symlink()
     before = gtk.stat().st_mtime_ns
     sync.sync()
     assert before == gtk.stat().st_mtime_ns
