@@ -1,0 +1,7 @@
+{
+  "uuid": "default-microphone@whitesur-rice",
+  "name": "WhiteSur Rice – Selected Microphone",
+  "description": "Bind the GNOME Quick Settings microphone controls to the active WirePlumber input.",
+  "shell-version": ["46"],
+  "version": 1
+}

@@ -32,6 +32,20 @@ Nordbuer har samme Myk kile-motiv i 16:9 (7680 × 4320) og 32:9 (15360 × 4320).
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.
 
+## Mikrofon i hurtiginnstillingene
+
+Den valgfrie Shell-utvidelsen for GNOME 46 kobler mikrofonknappen og skyveren til WirePlumbers aktive standardinngang. Den bruker `pw-metadata` fra pakken `pipewire-bin` til å følge enhetsbytter. GNOME håndterer volum og demping når du bruker kontrollene.
+
+Du kan installere utvidelsen fra roten av repoet:
+
+```bash
+mkdir -p .build
+gnome-extensions pack --force --out-dir=.build rice/extensions/default-microphone@whitesur-rice
+gnome-extensions install --force .build/default-microphone@whitesur-rice.shell-extension.zip
+```
+
+Etter neste innlogging kan du aktivere den med `gnome-extensions enable default-microphone@whitesur-rice`. Bruk `gnome-extensions disable default-microphone@whitesur-rice` for å gå tilbake til GNOMEs kontroll.
+
 ## Google Chrome og Slack
 
 Chrome settes automatisk til GTK-tema, systemets lys/mørk-modus og GNOMEs tittellinje med vindusknappene over fanene. Dermed bruker Chrome det aktive WhiteSur Rice-temaet. Dette gjelder den vanlige Google Chrome deb-installasjonen og profilene `Default` og `Profile *`.
