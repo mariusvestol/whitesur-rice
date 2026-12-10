@@ -14,6 +14,7 @@ from gi.repository import Gio, GLib
 
 import chrome
 import gdm
+import audio
 
 REPO = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
@@ -261,6 +262,11 @@ def install(build, root):
     install_chrome(root)
 
 
+def install_audio(root):
+    audio.install_microphone(REPO / 'rice/extensions' / audio.MICROPHONE, DATA, root, replace)
+    audio.repair_bluetooth()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, help='Installer et allerede kontrollert share-bygg')
@@ -292,6 +298,7 @@ def main():
         install_window_controls(root)
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
+        install_audio(root)
         install_boot()
         install_login()
         print('Siste WhiteSur Rice-revisjon er allerede installert.')
@@ -310,6 +317,7 @@ def main():
     install(build.resolve(), root)
     # Never treat an uncommitted development build as the published revision.
     marker.write_text(revision if clean else revision.strip() + '-dirty\n')
+    install_audio(root)
     install_boot()
     install_login()
     print(f'WhiteSur Rice er aktivert. Sikkerhetskopi: {root}')

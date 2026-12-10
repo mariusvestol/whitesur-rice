@@ -11,7 +11,7 @@ for argument in "$@"; do
   fi
 done
 missing=()
-for package in sassc libglib2.0-dev-bin libxml2-utils python3 python3-gi gir1.2-gnomedesktop-3.0 dconf-cli xwayland plymouth plymouth-label plymouth-theme-spinner initramfs-tools; do
+for package in sassc libglib2.0-dev-bin libxml2-utils python3 python3-gi gir1.2-gnomedesktop-3.0 dconf-cli pipewire-bin xwayland plymouth plymouth-label plymouth-theme-spinner initramfs-tools; do
   if [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" != installed ]]; then
     missing+=("$package")
   fi

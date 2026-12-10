@@ -34,17 +34,36 @@ Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** u
 
 ## Mikrofon i hurtiginnstillingene
 
-Den valgfrie Shell-utvidelsen for GNOME 46 kobler mikrofonknappen og skyveren til WirePlumbers aktive standardinngang. Den bruker `pw-metadata` fra pakken `pipewire-bin` til å følge enhetsbytter. GNOME håndterer volum og demping når du bruker kontrollene.
+`rice/install.sh` og dotfiles sitt `./update.sh` installerer og aktiverer nå
+`default-microphone@whitesur-rice` automatisk på GNOME 46. Mikrofonknappen og
+skyveren følger WirePlumbers aktive standardinngang. Pakken `pipewire-bin`
+installeres hvis den mangler; `pw-metadata` følger enhetsbyttene, mens GNOME
+håndterer volum og demping.
 
-Du kan installere utvidelsen fra roten av repoet:
+**Logg ut og inn én gang ved første installasjon eller oppdatering av utvidelsen.**
+Aktiveringen er allerede lagret, så ingen egen `gnome-extensions enable`-kommando trengs.
+Andre utvidelser beholdes. Endrede filer og tidligere utvidelsesvalg sikkerhetskopieres;
+valgene ligger i `gnome/microphone-extensions.dconf` i sikkerhetskopien.
+Gjenta oppdateringen for å reparere en manglende eller deaktivert mikrofonutvidelse,
+også når selve temaet er uendret. Andre GNOME-versjoner hoppes over med beskjed,
+og GNOMEs globale bryter for brukerutvidelser overstyres ikke.
 
-```bash
-mkdir -p .build
-gnome-extensions pack --force --out-dir=.build rice/extensions/default-microphone@whitesur-rice
-gnome-extensions install --force .build/default-microphone@whitesur-rice.shell-extension.zip
-```
+## Bluetooth-stereo
 
-Etter neste innlogging kan du aktivere den med `gnome-extensions enable default-microphone@whitesur-rice`. Bruk `gnome-extensions disable default-microphone@whitesur-rice` for å gå tilbake til GNOMEs kontroll.
+Hver installasjon og oppdatering sjekker tilkoblede Bluetooth-lydkort i PipeWire.
+Når et paret headset annonserer A2DP-støtte, men stereoprofilen mangler eller er
+utilgjengelig, forsøker skriptet å koble til bare denne profilen med
+[BlueZ `ConnectProfile`](https://bluez.readthedocs.io/en/latest/device-api/).
+Resultatet kontrolleres i PipeWire før skriptet melder at stereo er tilgjengelig.
+
+En tilgjengelig stereoprofil og et manuelt avslått lydkort beholdes. En valgt
+HFP-profil overstyres ikke når stereo allerede er tilgjengelig.
+Reparasjonen utsettes hvis et program bruker mikrofonen. Det endres ingen
+standardmikrofon, høyttaler, kodek, volum, paring eller permanent WirePlumber-policy;
+lydtjenestene og Bluetooth-adapteren startes ikke på nytt. Mus og tastaturer berøres ikke.
+Frakoblede enheter, manglende Bluetooth og midlertidige tilkoblingsfeil stopper ikke
+resten av oppdateringen. Dette er en sjekk ved oppdatering, ikke en bakgrunnstjeneste:
+koble til headsettet og kjør `./update.sh --only rice` igjen hvis stereo fortsatt mangler.
 
 ## Google Chrome og Slack
 
@@ -122,6 +141,11 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 `python3 rice/check.py` tester installasjon, sikkerhetskopi, bakgrunnspar og begge utseendemoduser i et midlertidig hjem med egen D-Bus-økt. Den endrer ikke skrivebordet ditt.
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
 `python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart, Chrome-/Slack-rammer på X11/Wayland og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
+
+`python3 rice/check-audio.py` tester automatisk mikrofoninstallasjon, sikkerhetskopier,
+gjentatte oppdateringer og aktivering i en midlertidig hjemmemappe og egen D-Bus-sesjon.
+Bluetooth testes med simulerte PipeWire-/BlueZ-data, inkludert manglende stereo,
+mikrofonbruk, frakobling og feil. Ingen ekte lydenheter eller lydtjenester endres av testene.
 `python3 rice/check-plymouth.py` tester Revolve som standard, oppdatering av boot-temaer, uendrede installasjoner og tilbakeføring ved feil uten å endre systemets oppstartsfiler.
 `python3 rice/check-gdm.py` bygger og validerer GDM-ressursen og tester temavalg, oppdatering og tilbakeføring i midlertidige mapper. Den bruker ikke sudo og starter ikke GDM på nytt.
 `python3 rice/check-background.py` tester bildeeksport, lys/mørk-valg, manglende filer, filrettigheter og reelle innstillingsendringer mot en bakgrunnstjeneste i en isolert D-Bus-økt. Den endrer ikke dine bakgrunnsinnstillinger.
