@@ -1,0 +1,19 @@
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list {
+    background-color: rgba(32, 32, 36, 0.84) !important;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f5f5f7;
+}
+
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list .item-box {
+    background-color: transparent;
+    color: #f5f5f7;
+}
+
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box:selected,
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box:highlighted,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list .item-box:selected {
+    background-color: rgba(255, 255, 255, 0.17) !important;
+    color: #ffffff;
+}

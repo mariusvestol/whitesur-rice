@@ -1,0 +1,26 @@
+/* The popup types scope these rules to Super+Tab, Alt+Tab and their previews.
+ * Blur my Shell styles the outer list, while Yaru also paints each item. */
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list {
+    background-color: rgba(250, 250, 252, 0.85) !important;
+    border-color: rgba(0, 0, 0, 0.12);
+    color: #242424;
+}
+
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list .item-box {
+    background-color: transparent;
+    color: #242424;
+}
+
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box:selected,
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-list .item-box:highlighted,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-list .item-box:selected {
+    background-color: rgba(0, 0, 0, 0.12) !important;
+    color: #171717;
+}
+
+Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-arrow,
+Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-arrow {
+    color: rgba(0, 0, 0, 0.75);
+}

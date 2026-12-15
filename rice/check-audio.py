@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test audio deployment in a private HOME/bus; never contact real audio devices."""
+"""Test Shell extension deployment and Bluetooth repair in an isolated session."""
 import contextlib
 import io
 import os
@@ -15,20 +15,20 @@ import audio
 import install as desktop
 
 
-class MicrophoneTests(unittest.TestCase):
+class ShellExtensionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(dir=Path.home())
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.source = self.root / 'source'
-        shutil.copytree(Path(__file__).parent / 'extensions' / audio.MICROPHONE, self.source)
+        self.source = self.root / 'rice/extensions' / desktop.MICROPHONE
+        shutil.copytree(Path(__file__).parent / 'extensions' / desktop.MICROPHONE, self.source)
         self.data = self.root / 'data'
-        self.target = self.data / 'gnome-shell/extensions' / audio.MICROPHONE
-        self.settings = audio.Gio.Settings.new('org.gnome.shell')
+        self.target = self.data / 'gnome-shell/extensions' / desktop.MICROPHONE
+        self.settings = desktop.Gio.Settings.new('org.gnome.shell')
         self.settings.set_strv('enabled-extensions', ['keep@example.com'])
-        self.settings.set_strv('disabled-extensions', [audio.MICROPHONE, 'disabled@example.com'])
+        self.settings.set_strv('disabled-extensions', [desktop.MICROPHONE, 'disabled@example.com'])
         self.settings.set_boolean('disable-user-extensions', False)
-        audio.Gio.Settings.sync()
+        desktop.Gio.Settings.sync()
         real_output = subprocess.check_output
         real_run = subprocess.run
         def output(command, **kwargs):
@@ -39,18 +39,20 @@ class MicrophoneTests(unittest.TestCase):
             return real_run(command, **kwargs)
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
-        self.stack.enter_context(mock.patch.object(audio.subprocess, 'check_output', side_effect=output))
-        self.stack.enter_context(mock.patch.object(audio.subprocess, 'run', side_effect=run))
-        self.stack.enter_context(mock.patch.object(audio.shutil, 'which', return_value='/usr/bin/pw-metadata'))
+        self.stack.enter_context(mock.patch.object(desktop, 'REPO', self.root))
+        self.stack.enter_context(mock.patch.object(desktop, 'DATA', self.data))
+        self.stack.enter_context(mock.patch.object(desktop.subprocess, 'check_output', side_effect=output))
+        self.stack.enter_context(mock.patch.object(desktop.subprocess, 'run', side_effect=run))
+        self.stack.enter_context(mock.patch.object(desktop.shutil, 'which', return_value='/usr/bin/pw-metadata'))
 
     def install(self, name):
-        audio.install_microphone(self.source, self.data, self.root / name, desktop.replace)
+        desktop.install_extension(desktop.MICROPHONE, self.root / name)
 
     def test_install_enable_backup_repeat_and_source_update(self):
         before = subprocess.check_output(['dconf', 'dump', '/org/gnome/shell/'])
         self.install('backup')
-        self.assertTrue(audio.same_files(self.source, self.target))
-        self.assertEqual(self.settings.get_strv('enabled-extensions'), ['keep@example.com', audio.MICROPHONE])
+        self.assertTrue(desktop.same_files(self.source, self.target))
+        self.assertEqual(self.settings.get_strv('enabled-extensions'), ['keep@example.com', desktop.MICROPHONE])
         self.assertEqual(self.settings.get_strv('disabled-extensions'), ['disabled@example.com'])
         self.assertEqual((self.root / 'backup/gnome/microphone-extensions.dconf').read_bytes(), before)
         original = (self.target / 'extension.js').read_bytes()
@@ -60,9 +62,26 @@ class MicrophoneTests(unittest.TestCase):
         self.assertEqual((self.target / 'extension.js').stat().st_mtime_ns, mtime)
         (self.source / 'extension.js').write_bytes(original + b'\n// updated fixture\n')
         self.install('update')
-        self.assertTrue(audio.same_files(self.source, self.target))
+        self.assertTrue(desktop.same_files(self.source, self.target))
         saved = self.root / 'update' / self.target.relative_to(self.target.anchor) / 'extension.js'
         self.assertEqual(saved.read_bytes(), original)
+
+    def test_switcher_styles_and_microphone_coexist_on_install_and_repeat(self):
+        source = self.source.parent / desktop.SWITCHER
+        shutil.copytree(Path(__file__).parent / 'extensions' / desktop.SWITCHER, source)
+        self.settings.set_strv('disabled-extensions', [desktop.SWITCHER, 'disabled@example.com'])
+        with mock.patch.object(audio, 'repair_bluetooth'):
+            desktop.install_shell_integrations(self.root / 'backup')
+            desktop.install_shell_integrations(self.root / 'repeat')
+        target = self.target.parent / desktop.SWITCHER
+        for variant in ('light', 'dark'):
+            sheet = target / f'stylesheet-{variant}.css'
+            self.assertIn('.switcher-list .item-box', sheet.read_text())
+        self.assertTrue(desktop.same_files(source, target))
+        self.assertEqual(self.settings.get_strv('enabled-extensions'),
+                         ['keep@example.com', desktop.MICROPHONE, desktop.SWITCHER])
+        self.assertEqual(self.settings.get_strv('disabled-extensions'), ['disabled@example.com'])
+        self.assertFalse((self.root / 'repeat').exists())
 
     def test_global_extension_switch_is_preserved(self):
         self.settings.set_boolean('disable-user-extensions', True)
@@ -73,14 +92,14 @@ class MicrophoneTests(unittest.TestCase):
         self.assertIn('globalt', output.getvalue())
 
     def test_unsupported_gnome_does_not_install_or_change_settings(self):
-        with mock.patch.object(audio.subprocess, 'check_output', return_value='GNOME Shell 47.0\n'):
+        with mock.patch.object(desktop.subprocess, 'check_output', return_value='GNOME Shell 47.0\n'):
             self.install('backup')
         self.assertFalse(self.target.exists())
         self.assertFalse((self.root / 'backup').exists())
         self.assertEqual(self.settings.get_strv('enabled-extensions'), ['keep@example.com'])
 
     def test_missing_dependency_fails_before_installation(self):
-        with mock.patch.object(audio.shutil, 'which', return_value=None), self.assertRaisesRegex(RuntimeError, 'pipewire-bin'):
+        with mock.patch.object(desktop.shutil, 'which', return_value=None), self.assertRaisesRegex(RuntimeError, 'pipewire-bin'):
             self.install('backup')
         self.assertFalse(self.target.exists())
 
@@ -91,7 +110,7 @@ class MicrophoneTests(unittest.TestCase):
         self.target.symlink_to(other)
         self.install('backup')
         self.assertFalse(self.target.is_symlink())
-        self.assertTrue(audio.same_files(self.source, other))
+        self.assertTrue(desktop.same_files(self.source, other))
         saved = self.root / 'backup' / self.target.relative_to(self.target.anchor)
         self.assertTrue(saved.is_symlink())
         self.assertEqual(saved.readlink(), other)
@@ -208,7 +227,7 @@ class BluetoothTests(unittest.TestCase):
 
 
 class InstallerPathTests(unittest.TestCase):
-    def test_both_cached_and_new_theme_installs_run_audio_setup(self):
+    def test_both_cached_and_new_theme_installs_run_shell_integrations(self):
         with tempfile.TemporaryDirectory(dir=Path.home()) as name, contextlib.ExitStack() as stack:
             root = Path(name)
             marker = root / 'state/whitesur-rice/revision'
@@ -221,7 +240,7 @@ class InstallerPathTests(unittest.TestCase):
             def output(command, **kwargs):
                 return '' if 'status' in command else 'revision\n'
             stack.enter_context(mock.patch.object(desktop.subprocess, 'check_output', side_effect=output))
-            setup = stack.enter_context(mock.patch.object(desktop, 'install_audio'))
+            setup = stack.enter_context(mock.patch.object(desktop, 'install_shell_integrations'))
             for function in ('install', 'install_boot', 'install_login', 'install_dock', 'install_window_controls', 'install_chrome'):
                 stack.enter_context(mock.patch.object(desktop, function))
             with mock.patch.object(sys, 'argv', ['install.py', '--build', str(root / 'build')]):

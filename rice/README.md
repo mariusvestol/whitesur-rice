@@ -28,6 +28,14 @@ WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises so
 
 Nordbuer har samme Myk kile-motiv i 16:9 (7680 × 4320) og 32:9 (15360 × 4320). Velg **Nordbuer 32:9** under **Settings → Appearance** for et helbilde på ultrabredskjermen og et tilsvarende midtutsnitt på laptopen. Kobberspor har et eget **32:9**-valg i 5120 × 1440.
 
+## Programvelger
+
+På GNOME 46 installerer Rice `switcher@whitesur-rice`. Logg ut og inn én gang
+ved første installasjon. **Super + Tab** (programmer) og **Alt + Tab** (vinduer)
+følger deretter lys og mørk modus automatisk. Det valgte elementet markeres på en
+felles, halvtransparent bakgrunn. GNOME Shell bytter stilark selv. Blur my Shell
+kan gi bakgrunnen uskarphet hvis utvidelsen er aktiv.
+
 ## Dock
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.

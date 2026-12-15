@@ -1,0 +1,7 @@
+{
+  "uuid": "switcher@whitesur-rice",
+  "name": "WhiteSur Rice – App Switcher",
+  "description": "Match the application and window switchers to GNOME's light and dark appearance.",
+  "shell-version": ["46"],
+  "version": 1
+}

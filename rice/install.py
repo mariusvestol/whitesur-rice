@@ -3,8 +3,10 @@
 import argparse
 import ast
 from datetime import datetime
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -22,6 +24,12 @@ CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
 DOCK_SCHEMA = 'org.gnome.shell.extensions.dash-to-dock'
 DOCK_PATH = '/org/gnome/shell/extensions/dash-to-dock/'
+MICROPHONE = 'default-microphone@whitesur-rice'
+SWITCHER = 'switcher@whitesur-rice'
+SHELL_EXTENSIONS = {
+    MICROPHONE: ('Mikrofonutvidelsen', 'microphone-extensions.dconf'),
+    SWITCHER: ('Programvelgeren', 'switcher-extensions.dconf'),
+}
 
 
 def backup(path, root):
@@ -262,8 +270,70 @@ def install(build, root):
     install_chrome(root)
 
 
-def install_audio(root):
-    audio.install_microphone(REPO / 'rice/extensions' / audio.MICROPHONE, DATA, root, replace)
+def same_files(source, target):
+    if target.is_symlink() or not target.is_dir():
+        return False
+    expected = {path.relative_to(source) for path in source.rglob('*') if path.is_file()}
+    actual = {path.relative_to(target) for path in target.rglob('*') if path.is_file() or path.is_symlink()}
+    return expected == actual and all(not (target / name).is_symlink()
+                                      and (source / name).read_bytes() == (target / name).read_bytes()
+                                      for name in expected)
+
+
+def extension_active(uuid):
+    result = subprocess.run(['gnome-extensions', 'info', uuid], capture_output=True, text=True,
+                            env={**os.environ, 'LC_ALL': 'C'}, timeout=10)
+    return result.returncode == 0 and re.search(r'^\s*State:\s*ACTIVE\s*$', result.stdout, re.MULTILINE) is not None
+
+
+def install_extension(uuid, root):
+    label, snapshot = SHELL_EXTENSIONS[uuid]
+    source = REPO / 'rice/extensions' / uuid
+    metadata = json.loads((source / 'metadata.json').read_text())
+    if metadata['uuid'] != uuid:
+        raise ValueError(f'Uventet utvidelse i {source}.')
+    version = subprocess.check_output(['gnome-shell', '--version'], text=True, timeout=10)
+    major = re.search(r'\d+', version).group()
+    if major not in metadata['shell-version']:
+        print(f'{label} støtter ikke GNOME {major}.')
+        return
+    if uuid == MICROPHONE and not shutil.which('pw-metadata'):
+        raise RuntimeError('Mikrofonutvidelsen trenger pipewire-bin. Kjør rice/install.sh.')
+    target = DATA / 'gnome-shell/extensions' / uuid
+    changed = not same_files(source, target)
+    if changed:
+        replace(source, target, root)
+    settings = Gio.Settings.new('org.gnome.shell')
+    enabled = settings.get_strv('enabled-extensions')
+    disabled = settings.get_strv('disabled-extensions')
+    desired_enabled = list(dict.fromkeys([*enabled, uuid]))
+    desired_disabled = [item for item in disabled if item != uuid]
+    if enabled != desired_enabled or disabled != desired_disabled:
+        saved = root / 'gnome' / snapshot
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        if not saved.exists():
+            saved.write_bytes(subprocess.check_output(['dconf', 'dump', '/org/gnome/shell/']))
+        settings.delay()
+        if (not settings.set_strv('disabled-extensions', desired_disabled)
+                or not settings.set_strv('enabled-extensions', desired_enabled)):
+            settings.revert()
+            raise RuntimeError(f'GNOMEs utvidelsesvalg er låst. Kunne ikke aktivere {uuid}.')
+        settings.apply()
+        Gio.Settings.sync()
+    # GNOME discovers a newly installed extension at the next login. Persist its
+    # enabled state now, without restarting the shell or ending the user's session.
+    subprocess.run(['gnome-extensions', 'enable', uuid], capture_output=True, timeout=10)
+    if settings.get_boolean('disable-user-extensions'):
+        print(f'{label} er installert. GNOME har slått av brukerutvidelser globalt.')
+    elif changed or not extension_active(uuid):
+        print(f'{label} er klargjort. Logg ut og inn én gang for å laste siste utgave.')
+    else:
+        print(f'{label} er aktiv.')
+
+
+def install_shell_integrations(root):
+    for uuid in SHELL_EXTENSIONS:
+        install_extension(uuid, root)
     audio.repair_bluetooth()
 
 
@@ -298,7 +368,7 @@ def main():
         install_window_controls(root)
         # Chrome may have been installed/upgraded since the theme was built.
         install_chrome(root)
-        install_audio(root)
+        install_shell_integrations(root)
         install_boot()
         install_login()
         print('Siste WhiteSur Rice-revisjon er allerede installert.')
@@ -317,7 +387,7 @@ def main():
     install(build.resolve(), root)
     # Never treat an uncommitted development build as the published revision.
     marker.write_text(revision if clean else revision.strip() + '-dirty\n')
-    install_audio(root)
+    install_shell_integrations(root)
     install_boot()
     install_login()
     print(f'WhiteSur Rice er aktivert. Sikkerhetskopi: {root}')
