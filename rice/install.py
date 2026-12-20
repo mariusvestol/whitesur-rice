@@ -24,6 +24,7 @@ CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
 DOCK_SCHEMA = 'org.gnome.shell.extensions.dash-to-dock'
 DOCK_PATH = '/org/gnome/shell/extensions/dash-to-dock/'
+BLUR_POPUP_SCHEMA = 'org.gnome.shell.extensions.blur-my-shell.popup'
 MICROPHONE = 'default-microphone@whitesur-rice'
 SWITCHER = 'switcher@whitesur-rice'
 MUSIC = 'music@whitesur-rice'
@@ -151,6 +152,29 @@ def install_dock(root):
         settings.revert()
         raise RuntimeError('GNOME tillater ikke å endre dockens skjermvalg.')
     settings.apply()
+    Gio.Settings.sync()
+
+
+def use_shell_popup_theme(root):
+    """Keep Blur my Shell's blur and let GNOME style the controls."""
+    source = Gio.SettingsSchemaSource.get_default()
+    directory = DATA / 'gnome-shell/extensions/blur-my-shell@aunetx/schemas'
+    if (directory / 'gschemas.compiled').is_file():
+        try:
+            source = Gio.SettingsSchemaSource.new_from_directory(str(directory), source, False)
+        except GLib.Error as error:
+            print(f'Kunne ikke lese innstillingene til Blur my Shell. {error.message}')
+            return
+    schema = source.lookup(BLUR_POPUP_SCHEMA, True) if source else None
+    key = 'preserve-shell-theme'
+    if not schema or not schema.has_key(key):
+        return
+    settings = Gio.Settings.new_full(schema, None, None)
+    if settings.get_boolean(key) or not settings.is_writable(key):
+        return
+    backup_dconf(schema.get_path(), root)
+    if not settings.set_boolean(key, True):
+        raise RuntimeError('Kunne ikke aktivere GNOME-temaet for Blur my Shell.')
     Gio.Settings.sync()
 
 
@@ -339,6 +363,7 @@ def install_extension(uuid, root):
 
 
 def install_shell_integrations(root):
+    use_shell_popup_theme(root)
     for uuid in SHELL_EXTENSIONS:
         install_extension(uuid, root)
     audio.repair_bluetooth()

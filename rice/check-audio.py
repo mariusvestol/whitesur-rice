@@ -48,6 +48,33 @@ class ShellExtensionTests(unittest.TestCase):
     def install(self, name):
         desktop.install_extension(desktop.MICROPHONE, self.root / name)
 
+    def test_blur_uses_shell_controls_and_preserves_popup_settings(self):
+        schemas = self.data / 'gnome-shell/extensions/blur-my-shell@aunetx/schemas'
+        schemas.mkdir(parents=True)
+        path = '/org/gnome/shell/extensions/blur-my-shell/popup/'
+        source = schemas / 'popup.gschema.xml'
+        for supported in (False, True):
+            key = ('<key name="preserve-shell-theme" type="b"><default>false</default></key>'
+                   if supported else '')
+            source.write_text(f'''<schemalist>
+                <schema id="{desktop.BLUR_POPUP_SCHEMA}" path="{path}">
+                    <key name="static-blur" type="b"><default>false</default></key>
+                    {key}
+                </schema>
+            </schemalist>''')
+            subprocess.run(['glib-compile-schemas', '--strict', schemas], check=True)
+            if not supported:
+                desktop.use_shell_popup_theme(self.root / 'old-version')
+                self.assertFalse((self.root / 'old-version').exists())
+        subprocess.run(['dconf', 'write', path + 'static-blur', 'true'], check=True)
+        before = subprocess.check_output(['dconf', 'dump', path])
+        desktop.use_shell_popup_theme(self.root / 'backup')
+        self.assertEqual((self.root / 'backup/gnome/popup.dconf').read_bytes(), before)
+        for name in ('static-blur', 'preserve-shell-theme'):
+            self.assertEqual(subprocess.check_output(['dconf', 'read', path + name]).strip(), b'true')
+        desktop.use_shell_popup_theme(self.root / 'again')
+        self.assertFalse((self.root / 'again').exists())
+
     def test_install_enable_backup_repeat_and_source_update(self):
         before = subprocess.check_output(['dconf', 'dump', '/org/gnome/shell/'])
         self.install('backup')

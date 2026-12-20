@@ -28,6 +28,15 @@ WhiteSur Nord, Mojave Nord, Nordbuer, Kobberspor, Basalt og Kretslinjer vises so
 
 Nordbuer har samme Myk kile-motiv i 16:9 (7680 × 4320) og 32:9 (15360 × 4320). Velg **Nordbuer 32:9** under **Settings → Appearance** for et helbilde på ultrabredskjermen og et tilsvarende midtutsnitt på laptopen. Kobberspor har et eget **32:9**-valg i 5120 × 1440.
 
+## Farger i hurtiginnstillingene
+
+Rice aktiverer `preserve-shell-theme` når Blur my Shell støtter det. Da
+følger Wi-Fi, Bluetooth og de andre bryterne samme temafarge som volum og
+lysstyrke. Yaru bruker en litt mørkere oransje bak hvit knappetekst.
+Innstillingen gjelder også kontrollene i andre GNOME-menyer og dialoger.
+Uskarpheten beholdes. Før endringen lagres de tidligere menyinnstillingene
+i `gnome/popup.dconf` i sikkerhetskopien.
+
 ## Programvelger
 
 På GNOME 46 installerer Rice `switcher@whitesur-rice`. Logg ut og inn én gang
