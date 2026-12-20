@@ -77,7 +77,6 @@ export class Cover {
     clear() {
         this._cancel?.cancel();
         this.actor.content = null;
-        this.actor.style = null;
         this._icon.show();
     }
 
@@ -87,7 +86,7 @@ export class Cover {
             new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
         const cancel = this._cancel = new Gio.Cancellable();
         const files = candidates(meta, mode);
-        const size = 96 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const size = 88 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const next = () => {
             if (!cancel.is_cancelled() && files.length)
                 load(files.shift(), cancel, decode);
@@ -127,7 +126,7 @@ export class Cover {
         const rgba = pixbuf.add_alpha(false, 0, 0, 0);
         const {width, height, rowstride} = rgba;
         const pixels = rgba.get_pixels();
-        const radius = Math.min(width, height) * 0.09;
+        const radius = Math.min(width, height) / 8;
         for (let y = 0; y < radius; y++) {
             for (let x = 0; x < radius; x++) {
                 const opacity = Math.clamp(radius + .5 - Math.hypot(
@@ -140,8 +139,6 @@ export class Cover {
         }
         const image = new Clutter.Image();
         image.set_data(pixels, Cogl.PixelFormat.RGBA_8888, width, height, rowstride);
-        const [r, g, b] = rgba.scale_simple(1, 1, GdkPixbuf.InterpType.BILINEAR).get_pixels();
-        this.actor.style = `box-shadow: 0 2px 14px 0 rgba(${r},${g},${b},0.32);`;
         this.actor.content = image;
         this._icon.hide();
     }

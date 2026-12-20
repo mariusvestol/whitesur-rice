@@ -49,10 +49,11 @@ til høyre. Pilen åpner Music. Hold pekeren over høyttaleren for å justere
 appvolumet, eller klikk på den for å dempe lyden. Trykk på hastigheten for å
 velge tempo på lydbøker.
 
-Kortet følger lys og mørk modus og aksentfargene i Music. Det bruker MPRIS
-for `org.gnome.Music.Mod`. Utvidelsen starter ingen programmer og gjør ingen
-nettverkskall. Når menyen lukkes, slipper den omslaget, stopper tidsuret og
-kobler fra D-Bus-signalene. Uten et valgt spor er kortet skjult.
+Spilleren bruker menyens bakgrunn og tekstfarge i lys og mørk modus.
+Fremdriftslinjen og volumkontrollen følger aksentfargen i Music. Utvidelsen
+bruker MPRIS for `org.gnome.Music.Mod`. Den starter ingen programmer og gjør
+ingen nettverkskall. Når menyen lukkes, slipper den omslaget, stopper tidsuret
+og kobler fra D-Bus-signalene. Uten et valgt spor er spilleren skjult.
 
 Favorittknappen, direktebilder fra radio og kapittel med valgfri tekst
 bruker i tillegg `org.gnome.Music.MiniPlayer` i Music. Tekstknappen vises
@@ -74,6 +75,16 @@ git -C "$music" apply --check "$PWD/rice/music-mini-player.patch" &&
 Hvis grensesnittet allerede finnes, kan du hoppe over dette. Du kan slå
 av kortet med `gnome-extensions disable music@whitesur-rice`. Som for de
 andre Rice-utvidelsene vil neste Rice-installasjon aktivere det igjen.
+
+### Mørke felt i toppanelet
+
+[Blur my Shell 80](https://github.com/aunetx/blur-my-shell/issues/1369) kan
+tegne deler av toppanelet feil etter innlogging. Hvis det dukker opp firkanter
+rundt klokka eller ikonene, kan du slå uskarphet for toppanelet av og på igjen
+i Blur my Shell. Det hjelper i den aktive økten. For en varig løsning, bruk
+en utgave som inneholder rettelsene for
+[synlighet](https://github.com/aunetx/blur-my-shell/pull/1375) og
+[plassering](https://github.com/aunetx/blur-my-shell/pull/1395).
 
 ## Mikrofon i hurtiginnstillingene
 

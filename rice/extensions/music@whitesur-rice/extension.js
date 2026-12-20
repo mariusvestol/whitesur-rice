@@ -84,7 +84,8 @@ class Card {
         this._timeline = slider(info, 'Playback position', 'timeline',
             value => this._seek(value * this._length));
         const controls = add(info, new St.BoxLayout({style_class: 'controls'}));
-        const leading = add(controls, new St.BoxLayout({x_expand: true}));
+        // Balance both ends so revealing the volume slider doesn't move Play.
+        const leading = add(controls, new St.BoxLayout({style_class: 'side', x_expand: true}));
         this._star = button(leading, 'Favorite', () => player.favorite());
         this._speed = button(leading, 'Change playback speed', () => {
             this._rates.visible = !this._rates.visible;
@@ -150,9 +151,9 @@ class Card {
     }
 
     _volumeControls(row) {
-        const right = add(row, new St.BoxLayout({x_expand: true,
-            x_align: Clutter.ActorAlign.END}));
-        const box = add(right, new St.BoxLayout({track_hover: true, reactive: true}));
+        const right = add(row, new St.BoxLayout({style_class: 'side', x_expand: true}));
+        const box = add(right, new St.BoxLayout({track_hover: true, reactive: true,
+            x_expand: true, x_align: Clutter.ActorAlign.END}));
         this._volume = slider(box, 'Music volume', 'volume', value => this._player.set('Volume', value));
         this._volume.x_expand = false;
         this._mute = button(box, 'Mute Music', () => this._player.set('Volume',
