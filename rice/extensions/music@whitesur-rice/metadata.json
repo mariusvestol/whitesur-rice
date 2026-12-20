@@ -1,0 +1,8 @@
+{
+  "uuid": "music@whitesur-rice",
+  "name": "WhiteSur Rice – Music",
+  "description": "Control Music from Quick Settings while listening to songs, radio or audiobooks.",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.whitesur-music",
+  "version": 1
+}

@@ -26,9 +26,11 @@ DOCK_SCHEMA = 'org.gnome.shell.extensions.dash-to-dock'
 DOCK_PATH = '/org/gnome/shell/extensions/dash-to-dock/'
 MICROPHONE = 'default-microphone@whitesur-rice'
 SWITCHER = 'switcher@whitesur-rice'
+MUSIC = 'music@whitesur-rice'
 SHELL_EXTENSIONS = {
     MICROPHONE: ('Mikrofonutvidelsen', 'microphone-extensions.dconf'),
     SWITCHER: ('Programvelgeren', 'switcher-extensions.dconf'),
+    MUSIC: ('Minispilleren', 'music-extensions.dconf'),
 }
 
 
@@ -300,9 +302,14 @@ def install_extension(uuid, root):
     if uuid == MICROPHONE and not shutil.which('pw-metadata'):
         raise RuntimeError('Mikrofonutvidelsen trenger pipewire-bin. Kjør rice/install.sh.')
     target = DATA / 'gnome-shell/extensions' / uuid
-    changed = not same_files(source, target)
-    if changed:
-        replace(source, target, root)
+    with tempfile.TemporaryDirectory() as staging:
+        if (source / 'schemas').is_dir():
+            source = Path(shutil.copytree(source, Path(staging) / uuid))
+            subprocess.run(['glib-compile-schemas', '--strict', source / 'schemas'],
+                           check=True, timeout=10)
+        changed = not same_files(source, target)
+        if changed:
+            replace(source, target, root)
     settings = Gio.Settings.new('org.gnome.shell')
     enabled = settings.get_strv('enabled-extensions')
     disabled = settings.get_strv('disabled-extensions')

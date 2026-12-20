@@ -66,9 +66,11 @@ class ShellExtensionTests(unittest.TestCase):
         saved = self.root / 'update' / self.target.relative_to(self.target.anchor) / 'extension.js'
         self.assertEqual(saved.read_bytes(), original)
 
-    def test_switcher_styles_and_microphone_coexist_on_install_and_repeat(self):
+    def test_shell_integrations_coexist_on_install_and_repeat(self):
         source = self.source.parent / desktop.SWITCHER
         shutil.copytree(Path(__file__).parent / 'extensions' / desktop.SWITCHER, source)
+        music = self.source.parent / desktop.MUSIC
+        shutil.copytree(Path(__file__).parent / 'extensions' / desktop.MUSIC, music)
         self.settings.set_strv('disabled-extensions', [desktop.SWITCHER, 'disabled@example.com'])
         with mock.patch.object(audio, 'repair_bluetooth'):
             desktop.install_shell_integrations(self.root / 'backup')
@@ -78,8 +80,15 @@ class ShellExtensionTests(unittest.TestCase):
             sheet = target / f'stylesheet-{variant}.css'
             self.assertIn('.switcher-list .item-box', sheet.read_text())
         self.assertTrue(desktop.same_files(source, target))
+        installed = self.target.parent / desktop.MUSIC
+        self.assertTrue((installed / 'icons/music-play-symbolic.svg').is_file())
+        schemas = desktop.Gio.SettingsSchemaSource.new_from_directory(
+            str(installed / 'schemas'), None, False)
+        schema = schemas.lookup('org.gnome.shell.extensions.whitesur-music', False)
+        self.assertEqual(schema.get_path(), '/org/gnome/Music/Mod/')
+        self.assertFalse((music / 'schemas/gschemas.compiled').exists())
         self.assertEqual(self.settings.get_strv('enabled-extensions'),
-                         ['keep@example.com', desktop.MICROPHONE, desktop.SWITCHER])
+                         ['keep@example.com', desktop.MICROPHONE, desktop.SWITCHER, desktop.MUSIC])
         self.assertEqual(self.settings.get_strv('disabled-extensions'), ['disabled@example.com'])
         self.assertFalse((self.root / 'repeat').exists())
 

@@ -40,6 +40,41 @@ kan gi bakgrunnen uskarphet hvis utvidelsen er aktiv.
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.
 
+## Music i hurtiginnstillingene
+
+Rice installerer `music@whitesur-rice` for GNOME 46. **Logg ut og inn én gang**
+etter installasjon. Velg en sang, radiokanal eller lydbok i
+[Music](https://github.com/mariusvestol/gnome-music) og åpne lydmenyen øverst
+til høyre. Pilen åpner Music. Hold pekeren over høyttaleren for å justere
+appvolumet, eller klikk på den for å dempe lyden. Trykk på hastigheten for å
+velge tempo på lydbøker.
+
+Kortet følger lys og mørk modus og aksentfargene i Music. Det bruker MPRIS
+for `org.gnome.Music.Mod`. Utvidelsen starter ingen programmer og gjør ingen
+nettverkskall. Når menyen lukkes, slipper den omslaget, stopper tidsuret og
+kobler fra D-Bus-signalene. Uten et valgt spor er kortet skjult.
+
+Favorittknappen, direktebilder fra radio og kapittel med valgfri tekst
+bruker i tillegg `org.gnome.Music.MiniPlayer` i Music. Tekstknappen vises
+når leseren eller minispilleren har teksten lastet. Stasjonsbildet eller
+radioikonet brukes når låtbildet mangler.
+
+For en ny Music-installasjon uten dette grensesnittet følger
+[`music-mini-player.patch`](music-mini-player.patch) med for Music-revisjon
+`b489e2b`. Rice endrer aldri Music-repoet automatisk. Kjør fra roten av
+Rice-repoet hvis du vil legge til grensesnittet i en separat Music-klone,
+og åpne deretter Music på nytt.
+
+```bash
+music="$HOME/gnome-music"
+git -C "$music" apply --check "$PWD/rice/music-mini-player.patch" &&
+    git -C "$music" apply "$PWD/rice/music-mini-player.patch"
+```
+
+Hvis grensesnittet allerede finnes, kan du hoppe over dette. Du kan slå
+av kortet med `gnome-extensions disable music@whitesur-rice`. Som for de
+andre Rice-utvidelsene vil neste Rice-installasjon aktivere det igjen.
+
 ## Mikrofon i hurtiginnstillingene
 
 `rice/install.sh` og dotfiles sitt `./update.sh` installerer og aktiverer nå
@@ -150,7 +185,10 @@ Resultatet ligger under `.build/preview.*/share` og er klart for isolert testing
 `python3 rice/check-build.py` tester avvist Bubblewrap, midlertidige byggestier og håndtering av kompileringsfeil.
 `python3 rice/check-chrome.py` tester profilbevaring, sikkerhetskopier, åpne/låste profiler, første oppstart, Chrome-/Slack-rammer på X11/Wayland og faktisk parsing av snarveier med lenker, inkognito og mellomrom/spesialtegn i hjemmemappen. Testen bruker `python3-gi`, `desktop-file-validate` og `dbus-run-session`, og åpner ikke nettleseren din.
 
-`python3 rice/check-audio.py` tester automatisk mikrofoninstallasjon, sikkerhetskopier,
+`GIO_USE_VFS=local dbus-run-session -- gjs -m rice/check-music.js` tester
+tilkobling, avspilling, spoling, volum og opprydding med en simulert spiller.
+
+`python3 rice/check-audio.py` tester installasjon av GNOME-utvidelsene, sikkerhetskopier,
 gjentatte oppdateringer og aktivering i en midlertidig hjemmemappe og egen D-Bus-sesjon.
 Bluetooth testes med simulerte PipeWire-/BlueZ-data, inkludert manglende stereo,
 mikrofonbruk, frakobling og feil. Ingen ekte lydenheter eller lydtjenester endres av testene.

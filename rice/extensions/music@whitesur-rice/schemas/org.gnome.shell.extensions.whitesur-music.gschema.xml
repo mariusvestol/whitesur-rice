@@ -1,0 +1,8 @@
+<schemalist>
+  <!-- Read only the preferences shared with Music, even without a global app schema. -->
+  <schema id="org.gnome.shell.extensions.whitesur-music" path="/org/gnome/Music/Mod/">
+    <key name="accent-color-light" type="s"><default>'#0860f2'</default></key>
+    <key name="accent-color-dark" type="s"><default>'#0860f2'</default></key>
+    <key name="volume" type="d"><default>1.0</default></key>
+  </schema>
+</schemalist>
