@@ -55,6 +55,7 @@ function slider(parent, name, style, change) {
 
 class Card {
     constructor(extension, menu, player) {
+        this._compact = menu._grid.has_style_class_name('cc-compact');
         this._player = player;
         this._dir = extension.dir;
         this._settings = extension.getSettings();
@@ -83,7 +84,7 @@ class Card {
         expand.opacity = 165;
         this._timeline = slider(info, 'Playback position', 'timeline',
             value => this._seek(value * this._length));
-        const controls = add(info, new St.BoxLayout({style_class: 'controls'}));
+        const controls = add(this._compact ? this.actor : info, new St.BoxLayout({style_class: 'controls'}));
         // Balance both ends so revealing the volume slider doesn't move Play.
         const leading = add(controls, new St.BoxLayout({style_class: 'side', x_expand: true}));
         this._star = button(leading, 'Favorite', () => player.favorite());
@@ -130,7 +131,8 @@ class Card {
 
     _theme() {
         const dark = this._desktop.get_string('color-scheme') === 'prefer-dark';
-        this.actor.style_class = 'rice-music' + (dark ? ' dark' : '');
+        this.actor.style_class = 'rice-music' + (dark ? ' dark' : '') +
+            (this._compact ? ' compact' : '');
         const value = this._settings.get_string(dark ? 'accent-color-dark' : 'accent-color-light');
         const color = /^#[0-9a-f]{6}$/i.test(value) ? value : '#0860f2';
         this._timeline.style = this._volume.style =
@@ -287,7 +289,8 @@ class Card {
             // Quick Settings asks for row height before it assigns a width.
             // Measure at the card's content width so wrapped lines fit as well.
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-            const [min, natural] = this._passage.clutter_text.get_preferred_height(338 * scale);
+            const [min, natural] = this._passage.clutter_text.get_preferred_height(
+                (this._compact ? 244 : 338) * scale);
             this._lineHeight = Math.ceil(Math.min(natural, 3 * min) / scale);
             // A delayed seek can briefly leave the clock ahead of Music.
             this._nextLine = until && Math.max(until, this._player.position + 200000);

@@ -60,3 +60,16 @@
     width: 338px;
     padding: 12px 4px 5px;
 }
+
+/* The grid adds 3 × 12px to preferred width, then allocates the full 252px. */
+.rice-music.compact { width: 216px; padding-top: 0; }
+.rice-music.compact .row { spacing: 10px; }
+.rice-music.compact .art { width: 62px; height: 62px; border-radius: 8px; }
+.rice-music.compact .title { font-size: 14px; }
+.rice-music.compact .artist { font-size: 12px; }
+.rice-music.compact .controls { margin-top: 5px; }
+.rice-music.compact .controls .side { min-width: 75px; }
+.rice-music.compact .volume { width: 45px; }
+.rice-music.compact .rates { spacing: 2px; }
+.rice-music.compact .rates .speed { width: 34px; font-size: 11px; }
+.rice-music.compact .passage { width: 244px; }

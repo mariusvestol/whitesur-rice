@@ -28,10 +28,12 @@ BLUR_POPUP_SCHEMA = 'org.gnome.shell.extensions.blur-my-shell.popup'
 MICROPHONE = 'default-microphone@whitesur-rice'
 SWITCHER = 'switcher@whitesur-rice'
 MUSIC = 'music@whitesur-rice'
+MOTION = 'motion@whitesur-rice'
 SHELL_EXTENSIONS = {
     MICROPHONE: ('Mikrofonutvidelsen', 'microphone-extensions.dconf'),
     SWITCHER: ('Programvelgeren', 'switcher-extensions.dconf'),
     MUSIC: ('Minispilleren', 'music-extensions.dconf'),
+    MOTION: ('Vindusanimasjoner', 'motion-extensions.dconf'),
 }
 
 

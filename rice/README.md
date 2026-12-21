@@ -45,6 +45,14 @@ følger deretter lys og mørk modus automatisk. Det valgte elementet markeres p�
 felles, halvtransparent bakgrunn. GNOME Shell bytter stilark selv. Blur my Shell
 kan gi bakgrunnen uskarphet hvis utvidelsen er aktiv.
 
+## Minimering av vinduer
+
+På GNOME 46 bruker `motion@whitesur-rice` en mykere start og stopp når
+vanlige vinduer minimeres og hentes tilbake. Animasjonen tar normalt 300 ms.
+GNOME styrer hvor vinduet går, og valget om å slå av animasjoner respekteres.
+Logg ut og inn etter installasjon. Du kan gå tilbake til standardbevegelsen
+med `gnome-extensions disable motion@whitesur-rice`.
+
 ## Dock
 
 Dash to Dock og Ubuntu Dock følger skjermen du velger som **Primary Display** under **Settings → Displays**. Rice setter skjermvalget ved installasjon og oppdatering. Det tidligere skjermvalget lagres med de øvrige dockinnstillingene i `gnome/dash-to-dock.dconf` i sikkerhetskopien når skjermvalget endres.
@@ -57,6 +65,9 @@ etter installasjon. Velg en sang, radiokanal eller lydbok i
 til høyre. Pilen åpner Music. Hold pekeren over høyttaleren for å justere
 appvolumet, eller klikk på den for å dempe lyden. Trykk på hastigheten for å
 velge tempo på lydbøker.
+
+Med `control-center@dotfiles` ligger avspillingsknappene under omslaget og
+tittelen. Da beholder menyen samme bredde med og uten minispilleren.
 
 Spilleren bruker menyens bakgrunn og tekstfarge i lys og mørk modus.
 Fremdriftslinjen og volumkontrollen følger aksentfargen i Music. Utvidelsen
@@ -88,7 +99,9 @@ andre Rice-utvidelsene vil neste Rice-installasjon aktivere det igjen.
 ### Mørke felt i toppanelet
 
 [Blur my Shell 80](https://github.com/aunetx/blur-my-shell/issues/1369) kan
-tegne deler av toppanelet feil etter innlogging. Hvis det dukker opp firkanter
+tegne deler av toppanelet feil etter innlogging. [Dotfiles](https://github.com/mariusvestol/dotfiles)
+inkluderer rettelsene for versjon 80 i `./setup.sh --only dock`.
+Hvis det fortsatt dukker opp firkanter
 rundt klokka eller ikonene, kan du slå uskarphet for toppanelet av og på igjen
 i Blur my Shell. Det hjelper i den aktive økten. For en varig løsning, bruk
 en utgave som inneholder rettelsene for

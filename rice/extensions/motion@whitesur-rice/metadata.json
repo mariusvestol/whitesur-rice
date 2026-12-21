@@ -1,0 +1,7 @@
+{
+  "uuid": "motion@whitesur-rice",
+  "name": "WhiteSur Rice – Window Motion",
+  "description": "Smooth the native minimize and restore animations.",
+  "shell-version": ["46"],
+  "version": 1
+}
