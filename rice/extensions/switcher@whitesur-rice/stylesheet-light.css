@@ -24,3 +24,14 @@ Gjs_ui_altTab_AppSwitcherPopup.switcher-popup .switcher-arrow,
 Gjs_ui_altTab_WindowSwitcherPopup.switcher-popup .switcher-arrow {
     color: rgba(0, 0, 0, 0.75);
 }
+
+/* Blur my Shell replaces Yaru's dark OSD background but keeps its pale
+ * foreground when "Preserve Shell theme" is enabled. */
+.bms-popup-surface-light .osd-window {
+    color: #242424;
+}
+
+.bms-popup-surface-light .osd-window .level {
+    -barlevel-background-color: rgba(0, 0, 0, 0.16);
+    -barlevel-active-background-color: #242424;
+}

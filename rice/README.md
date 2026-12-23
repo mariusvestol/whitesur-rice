@@ -37,13 +37,17 @@ Innstillingen gjelder også kontrollene i andre GNOME-menyer og dialoger.
 Uskarpheten beholdes. Før endringen lagres de tidligere menyinnstillingene
 i `gnome/popup.dconf` i sikkerhetskopien.
 
-## Programvelger
+## Programvelger og skjermindikatorer
 
 På GNOME 46 installerer Rice `switcher@whitesur-rice`. Logg ut og inn én gang
 ved første installasjon. **Super + Tab** (programmer) og **Alt + Tab** (vinduer)
 følger deretter lys og mørk modus automatisk. Det valgte elementet markeres på en
 felles, halvtransparent bakgrunn. GNOME Shell bytter stilark selv. Blur my Shell
 kan gi bakgrunnen uskarphet hvis utvidelsen er aktiv.
+
+Når Blur my Shell gir volum- og lysstyrkeindikatoren en lys bakgrunn,
+bruker Rice mørke ikoner og nivåstreker. Hurtiginnstillingene beholder
+systemets farger.
 
 ## Minimering av vinduer
 

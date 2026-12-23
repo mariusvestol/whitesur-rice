@@ -98,14 +98,21 @@ class ShellExtensionTests(unittest.TestCase):
         shutil.copytree(Path(__file__).parent / 'extensions' / desktop.SWITCHER, source)
         music = self.source.parent / desktop.MUSIC
         shutil.copytree(Path(__file__).parent / 'extensions' / desktop.MUSIC, music)
+        motion = self.source.parent / desktop.MOTION
+        shutil.copytree(Path(__file__).parent / 'extensions' / desktop.MOTION, motion)
         self.settings.set_strv('disabled-extensions', [desktop.SWITCHER, 'disabled@example.com'])
         with mock.patch.object(audio, 'repair_bluetooth'):
             desktop.install_shell_integrations(self.root / 'backup')
             desktop.install_shell_integrations(self.root / 'repeat')
         target = self.target.parent / desktop.SWITCHER
         for variant in ('light', 'dark'):
-            sheet = target / f'stylesheet-{variant}.css'
-            self.assertIn('.switcher-list .item-box', sheet.read_text())
+            sheet = (target / f'stylesheet-{variant}.css').read_text()
+            self.assertIn('.switcher-list .item-box', sheet)
+            if variant == 'light':
+                self.assertIn('.bms-popup-surface-light .osd-window {', sheet)
+                self.assertIn('.bms-popup-surface-light .osd-window .level {', sheet)
+            else:
+                self.assertNotIn('.bms-popup-surface-light', sheet)
         self.assertTrue(desktop.same_files(source, target))
         installed = self.target.parent / desktop.MUSIC
         self.assertTrue((installed / 'icons/music-play-symbolic.svg').is_file())
@@ -115,7 +122,8 @@ class ShellExtensionTests(unittest.TestCase):
         self.assertEqual(schema.get_path(), '/org/gnome/Music/Mod/')
         self.assertFalse((music / 'schemas/gschemas.compiled').exists())
         self.assertEqual(self.settings.get_strv('enabled-extensions'),
-                         ['keep@example.com', desktop.MICROPHONE, desktop.SWITCHER, desktop.MUSIC])
+                         ['keep@example.com', desktop.MICROPHONE, desktop.SWITCHER,
+                          desktop.MUSIC, desktop.MOTION])
         self.assertEqual(self.settings.get_strv('disabled-extensions'), ['disabled@example.com'])
         self.assertFalse((self.root / 'repeat').exists())
 
